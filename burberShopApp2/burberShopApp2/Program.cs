@@ -60,6 +60,25 @@ namespace BarbershopApp
                         Pause();
                         break;
 
+                    case "6":
+                        ShowStatistics(prices, count);
+                        Pause();
+                        break;
+
+                    case "7":
+                        if (count == 0)
+                        {
+                            Console.WriteLine("Список цін порожній. Немає чого шукати.");
+                        }
+                        else
+                        {
+                            double minPrice = ReadDouble("Мінімальна ціна (50-10000): ", 50, 10000);
+                            double maxPrice = ReadDouble($"Максимальна ціна ({minPrice}-10000): ", minPrice, 10000);
+                            SearchByPriceRange(prices, count, minPrice, maxPrice);
+                        }
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("До побачення!");
@@ -88,6 +107,8 @@ namespace BarbershopApp
             Console.WriteLine("3 - Завантаженість майстрів");
             Console.WriteLine("4 - Додати ціну послуги");
             Console.WriteLine("5 - Показати ціни послуг");
+            Console.WriteLine("6 - Статистика цін");
+            Console.WriteLine("7 - Пошук за діапазоном цін");
             Console.WriteLine("0 - Вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -188,6 +209,61 @@ namespace BarbershopApp
             for (int i = 0; i < count; i++)
             {
                 Console.WriteLine($"{i + 1,4} | {values[i],18:F2}");
+            }
+        }
+
+        static void ShowStatistics(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Немає даних для розрахунку статистики.");
+                return;
+            }
+
+            double sum = 0;
+            double min = values[0];
+            double max = values[0];
+
+            for (int i = 0; i < count; i++)
+            {
+                sum += values[i];
+                if (values[i] < min) min = values[i];
+                if (values[i] > max) max = values[i];
+            }
+
+            double average = sum / count;
+
+            Console.WriteLine("=== Статистика цін ===");
+            Console.WriteLine($"Кількість записів: {count}");
+            Console.WriteLine($"Загальна сума:     {sum:F2} грн");
+            Console.WriteLine($"Середня ціна:      {average:F2} грн");
+            Console.WriteLine($"Мінімальна ціна:   {min:F2} грн");
+            Console.WriteLine($"Максимальна ціна:  {max:F2} грн");
+        }
+
+        static void SearchByPriceRange(double[] values, int count, double minPrice, double maxPrice)
+        {
+            Console.WriteLine($"\nРезультати пошуку в діапазоні від {minPrice:F2} до {maxPrice:F2} грн:");
+            Console.WriteLine($"{"№",4} | {"Ціна послуги (грн)",18}");
+            Console.WriteLine(new string('-', 25));
+
+            int found = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (values[i] >= minPrice && values[i] <= maxPrice)
+                {
+                    Console.WriteLine($"{i + 1,4} | {values[i],18:F2}");
+                    found++;
+                }
+            }
+
+            if (found == 0)
+            {
+                Console.WriteLine("Послуг у заданому діапазоні не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine($"Знайдено записів: {found}");
             }
         }
 
