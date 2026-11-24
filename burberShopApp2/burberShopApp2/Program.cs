@@ -98,6 +98,35 @@ namespace BarbershopApp
                         Pause();
                         break;
 
+                    case "9":
+                        if (count == 0)
+                        {
+                            Console.WriteLine("Список цін порожній. Немає чого видаляти.");
+                        }
+                        else
+                        {
+                            ShowPricesTable(prices, count);
+                            int number = ReadInt($"Введіть номер запису для видалення (1-{count}): ", 1, count);
+                            RemoveAt(prices, ref count, number - 1);
+                            Console.WriteLine($"Запис №{number} видалено. Залишилось записів: {count}");
+                        }
+                        Pause();
+                        break;
+
+                    case "10":
+                        if (count < 2)
+                        {
+                            Console.WriteLine("Недостатньо записів для сортування (потрібно мінімум 2).");
+                        }
+                        else
+                        {
+                            SortPrices(prices, count);
+                            Console.WriteLine("Ціни відсортовано за зростанням:");
+                            ShowPricesTable(prices, count);
+                        }
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("До побачення!");
@@ -121,15 +150,17 @@ namespace BarbershopApp
         static void ShowMenu()
         {
             Console.WriteLine("=== Барбершоп ===");
-            Console.WriteLine("1 - Про програму");
-            Console.WriteLine("2 - Таблиця вартості послуги");
-            Console.WriteLine("3 - Завантаженість майстрів");
-            Console.WriteLine("4 - Додати ціну послуги");
-            Console.WriteLine("5 - Показати ціни послуг");
-            Console.WriteLine("6 - Статистика цін (out)");
-            Console.WriteLine("7 - Пошук за діапазоном цін");
-            Console.WriteLine("8 - Дослід: значення vs посилання");
-            Console.WriteLine("0 - Вихід");
+            Console.WriteLine("1  - Про програму");
+            Console.WriteLine("2  - Таблиця вартості послуги");
+            Console.WriteLine("3  - Завантаженість майстрів");
+            Console.WriteLine("4  - Додати ціну послуги");
+            Console.WriteLine("5  - Показати ціни послуг");
+            Console.WriteLine("6  - Статистика цін (out)");
+            Console.WriteLine("7  - Пошук за діапазоном цін");
+            Console.WriteLine("8  - Дослід: значення vs посилання");
+            Console.WriteLine("9  - Видалити ціну за номером");
+            Console.WriteLine("10 - Відсортувати ціни за зростанням");
+            Console.WriteLine("0  - Вихід");
             Console.Write("Ваш вибір: ");
         }
 
@@ -214,6 +245,34 @@ namespace BarbershopApp
             }
             values[count] = newValue;
             count++;
+        }
+
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 0 || index >= count)
+                return;
+
+            for (int i = index; i < count - 1; i++)
+            {
+                values[i] = values[i + 1];
+            }
+            count--;
+        }
+
+        static void SortPrices(double[] values, int count)
+        {
+            for (int i = 0; i < count - 1; i++)
+            {
+                for (int j = 0; j < count - i - 1; j++)
+                {
+                    if (values[j] > values[j + 1])
+                    {
+                        double temp = values[j];
+                        values[j] = values[j + 1];
+                        values[j + 1] = temp;
+                    }
+                }
+            }
         }
 
         static void ShowPricesTable(double[] values, int count)
