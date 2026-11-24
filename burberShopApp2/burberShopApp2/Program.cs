@@ -8,6 +8,11 @@ namespace BarbershopApp
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+
+            const int Capacity = 100;
+            double[] prices = new double[Capacity];
+            int count = 0;
+
             bool running = true;
 
             while (running)
@@ -23,6 +28,7 @@ namespace BarbershopApp
                         ShowAbout();
                         Pause();
                         break;
+
                     case "2":
                         double from = ReadDouble("Початковий час (хв, 10-120): ", 10, 120);
                         double to = ReadDouble("Кінцевий час (хв, від поч. до 240): ", from, 240);
@@ -30,16 +36,35 @@ namespace BarbershopApp
                         ShowCostTable(from, to, step);
                         Pause();
                         break;
+
                     case "3":
                         int rows = ReadInt("Введіть кількість майстрів (1-20): ", 1, 20);
                         int cols = ReadInt("Введіть кількість робочих днів (1-31): ", 1, 31);
                         ShowWorkloadTable(rows, cols);
                         Pause();
                         break;
+
+                    case "4":
+                        double newPrice = ReadDouble("Введіть ціну послуги (грн, 50-10000): ", 50, 10000);
+                        int beforeCount = count;
+                        AddValue(prices, ref count, newPrice, Capacity);
+                        if (count > beforeCount)
+                        {
+                            Console.WriteLine($"Успішно додано! Поточна кількість записів: {count}");
+                        }
+                        Pause();
+                        break;
+
+                    case "5":
+                        ShowPricesTable(prices, count);
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("До побачення!");
                         break;
+
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
                         Pause();
@@ -61,13 +86,15 @@ namespace BarbershopApp
             Console.WriteLine("1 - Про програму");
             Console.WriteLine("2 - Таблиця вартості послуги");
             Console.WriteLine("3 - Завантаженість майстрів");
+            Console.WriteLine("4 - Додати ціну послуги");
+            Console.WriteLine("5 - Показати ціни послуг");
             Console.WriteLine("0 - Вихід");
             Console.Write("Ваш вибір: ");
         }
 
         static void ShowAbout()
         {
-            Console.WriteLine("Тема проєкту: Барбершоп");
+            Console.WriteLine("Тема проєкту: Барбершоп (варіант 19)");
             Console.WriteLine("Головна сутність: Запис");
             Console.WriteLine("Перелік полів:");
             Console.WriteLine("- номер запису (int)");
@@ -135,6 +162,33 @@ namespace BarbershopApp
         static double CalculatePrice(double duration)
         {
             return 200.0 + (duration * 4.5);
+        }
+
+        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        {
+            if (count >= capacity)
+            {
+                Console.WriteLine("Місця більше немає (масив заповнений).");
+                return;
+            }
+            values[count] = newValue;
+            count++;
+        }
+
+        static void ShowPricesTable(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Список цін поки що порожній.");
+                return;
+            }
+
+            Console.WriteLine($"{"№",4} | {"Ціна послуги (грн)",18}");
+            Console.WriteLine(new string('-', 25));
+            for (int i = 0; i < count; i++)
+            {
+                Console.WriteLine($"{i + 1,4} | {values[i],18:F2}");
+            }
         }
 
         static int ReadInt(string prompt, int min, int max)
