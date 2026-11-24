@@ -61,7 +61,21 @@ namespace BarbershopApp
                         break;
 
                     case "6":
-                        ShowStatistics(prices, count);
+                        if (count == 0)
+                        {
+                            Console.WriteLine("Немає даних для розрахунку статистики.");
+                        }
+                        else
+                        {
+                            CalculateStatistics(prices, count, out double sum, out double average);
+                            FindMax(prices, count, out double maxPrice, out int maxIndex);
+
+                            Console.WriteLine("=== Статистика цін ===");
+                            Console.WriteLine($"Кількість записів: {count}");
+                            Console.WriteLine($"Загальна сума:     {sum:F2} грн");
+                            Console.WriteLine($"Середня ціна:      {average:F2} грн");
+                            Console.WriteLine($"Найдорожча послуга: {maxPrice:F2} грн (запис №{maxIndex + 1})");
+                        }
                         Pause();
                         break;
 
@@ -76,6 +90,11 @@ namespace BarbershopApp
                             double maxPrice = ReadDouble($"Максимальна ціна ({minPrice}-10000): ", minPrice, 10000);
                             SearchByPriceRange(prices, count, minPrice, maxPrice);
                         }
+                        Pause();
+                        break;
+
+                    case "8":
+                        RunReferenceDemo();
                         Pause();
                         break;
 
@@ -107,8 +126,9 @@ namespace BarbershopApp
             Console.WriteLine("3 - Завантаженість майстрів");
             Console.WriteLine("4 - Додати ціну послуги");
             Console.WriteLine("5 - Показати ціни послуг");
-            Console.WriteLine("6 - Статистика цін");
+            Console.WriteLine("6 - Статистика цін (out)");
             Console.WriteLine("7 - Пошук за діапазоном цін");
+            Console.WriteLine("8 - Дослід: значення vs посилання");
             Console.WriteLine("0 - Вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -212,33 +232,35 @@ namespace BarbershopApp
             }
         }
 
-        static void ShowStatistics(double[] values, int count)
+        static void CalculateStatistics(double[] values, int count, out double sum, out double average)
         {
-            if (count == 0)
-            {
-                Console.WriteLine("Немає даних для розрахунку статистики.");
-                return;
-            }
-
-            double sum = 0;
-            double min = values[0];
-            double max = values[0];
-
+            sum = 0;
             for (int i = 0; i < count; i++)
             {
                 sum += values[i];
-                if (values[i] < min) min = values[i];
-                if (values[i] > max) max = values[i];
+            }
+            average = count > 0 ? sum / count : 0;
+        }
+
+        static void FindMax(double[] values, int count, out double maxVal, out int maxIndex)
+        {
+            if (count <= 0)
+            {
+                maxVal = 0;
+                maxIndex = -1;
+                return;
             }
 
-            double average = sum / count;
-
-            Console.WriteLine("=== Статистика цін ===");
-            Console.WriteLine($"Кількість записів: {count}");
-            Console.WriteLine($"Загальна сума:     {sum:F2} грн");
-            Console.WriteLine($"Середня ціна:      {average:F2} грн");
-            Console.WriteLine($"Мінімальна ціна:   {min:F2} грн");
-            Console.WriteLine($"Максимальна ціна:  {max:F2} грн");
+            maxVal = values[0];
+            maxIndex = 0;
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > maxVal)
+                {
+                    maxVal = values[i];
+                    maxIndex = i;
+                }
+            }
         }
 
         static void SearchByPriceRange(double[] values, int count, double minPrice, double maxPrice)
@@ -265,6 +287,36 @@ namespace BarbershopApp
             {
                 Console.WriteLine($"Знайдено записів: {found}");
             }
+        }
+
+        static void TryChangeInt(int value)
+        {
+            value += 100;
+            Console.WriteLine($"  [Всередині TryChangeInt] value = {value}");
+        }
+
+        static void ChangeFirstElement(double[] values)
+        {
+            if (values.Length > 0)
+            {
+                values[0] += 100.0;
+                Console.WriteLine($"  [Всередині ChangeFirstElement] values[0] = {values[0]:F2}");
+            }
+        }
+
+        static void RunReferenceDemo()
+        {
+            Console.WriteLine("=== Дослід 1: Значимий тип (int без ref) ===");
+            int haircutPrice = 300;
+            Console.WriteLine($"До виклику:    haircutPrice = {haircutPrice}");
+            TryChangeInt(haircutPrice);
+            Console.WriteLine($"Після виклику: haircutPrice = {haircutPrice} (не змінилося, бо передалася копія)");
+
+            Console.WriteLine("\n=== Дослід 2: Посилальний тип (масив double[]) ===");
+            double[] demoPrices = { 300.0, 450.0, 600.0 };
+            Console.WriteLine($"До виклику:    demoPrices[0] = {demoPrices[0]:F2}");
+            ChangeFirstElement(demoPrices);
+            Console.WriteLine($"Після виклику: demoPrices[0] = {demoPrices[0]:F2} (змінилося, бо передалося посилання)");
         }
 
         static int ReadInt(string prompt, int min, int max)
