@@ -37,7 +37,7 @@ namespace BarbershopApp
                 switch (choice)
                 {
                     case "1":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
                         Pause();
                         break;
 
@@ -120,6 +120,34 @@ namespace BarbershopApp
             Console.WriteLine("- чи виконано (bool)");
         }
 
+        static void ShowRecords(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Записів поки немає.");
+                return;
+            }
+
+            Console.WriteLine(
+                $"{"№",3} | {"Клієнт",-18} | {"Майстер",-12} | {"Послуга",7} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",8} | {"Виконано",8}");
+            Console.WriteLine(new string('-', 96));
+
+            for (int i = 0; i < count; i++)
+            {
+                string doneText = isDone[i] ? "так" : "ні";
+                string dateText = dates[i].ToString("dd.MM.yyyy HH:mm");
+
+                Console.WriteLine(
+                    $"{ids[i],3} | {clients[i],-18} | {masters[i],-12} | {serviceIds[i],7} | {dateText,-16} | {durations[i],4} | {prices[i],8:F2} | {doneText,8}");
+            }
+
+            Console.WriteLine(new string('-', 96));
+            Console.WriteLine($"Записів: {count}.");
+        }
+
         static void AddRecord(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
@@ -131,7 +159,6 @@ namespace BarbershopApp
                 return;
             }
 
-            // Спочатку збираємо всі поля в локальні змінні
             string client = ReadText("Клієнт: ");
             string master = ReadText("Майстер: ");
             int serviceId = ReadInt("Код послуги (1-5): ", 1, 5);
@@ -140,7 +167,6 @@ namespace BarbershopApp
             double price = ReadDouble("Ціна (грн, 50-10000): ", 50, 10000);
             bool done = ReadBool("Чи виконано (так/ні): ");
 
-            // Записуємо все в паралельні масиви під одним індексом count
             ids[count] = nextId;
             clients[count] = client;
             masters[count] = master;
