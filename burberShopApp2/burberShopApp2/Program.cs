@@ -42,7 +42,7 @@ namespace BarbershopApp
                         break;
 
                     case "2":
-                        Console.WriteLine("Поки не зроблено.");
+                        AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity);
                         Pause();
                         break;
 
@@ -58,7 +58,7 @@ namespace BarbershopApp
                         break;
 
                     case "10":
-                        Console.WriteLine("Поки не зроблено.");
+                        FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity);
                         Pause();
                         break;
 
@@ -118,6 +118,88 @@ namespace BarbershopApp
             Console.WriteLine("- тривалість у хвилинах (int)");
             Console.WriteLine("- ціна (double)");
             Console.WriteLine("- чи виконано (bool)");
+        }
+
+        static void AddRecord(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            ref int count, ref int nextId, int capacity)
+        {
+            if (count == capacity)
+            {
+                Console.WriteLine("Сховище заповнене. Додати новий запис неможливо.");
+                return;
+            }
+
+            // Спочатку збираємо всі поля в локальні змінні
+            string client = ReadText("Клієнт: ");
+            string master = ReadText("Майстер: ");
+            int serviceId = ReadInt("Код послуги (1-5): ", 1, 5);
+            DateTime date = ReadDateTime("Дата й час (дд.мм.рррр гг:хх): ");
+            int duration = ReadInt("Тривалість у хвилинах (10-180): ", 10, 180);
+            double price = ReadDouble("Ціна (грн, 50-10000): ", 50, 10000);
+            bool done = ReadBool("Чи виконано (так/ні): ");
+
+            // Записуємо все в паралельні масиви під одним індексом count
+            ids[count] = nextId;
+            clients[count] = client;
+            masters[count] = master;
+            serviceIds[count] = serviceId;
+            dates[count] = date;
+            durations[count] = duration;
+            prices[count] = price;
+            isDone[count] = done;
+
+            count++;
+            nextId++;
+
+            Console.WriteLine($"Додано запис №{ids[count - 1]}.");
+        }
+
+        static void FillTestData(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            ref int count, ref int nextId, int capacity)
+        {
+            if (count + 6 > capacity)
+            {
+                Console.WriteLine("Недостатньо місця у сховищі для тестових записів.");
+                return;
+            }
+
+            string[] testClients = { "Іван Петренко", "Олег Коваленко", "Максим Бондар", "Дмитро Шевченко", "Андрій Ткаченко", "Сергій Мельник" };
+            string[] testMasters = { "Олександр", "Тарас", "Олександр", "Богдан", "Тарас", "Олександр" };
+            int[] testServices = { 1, 2, 3, 1, 4, 2 };
+            DateTime today = DateTime.Today;
+            DateTime[] testDates =
+            {
+                today.AddDays(-1).AddHours(10),
+                today.AddDays(-2).AddHours(12).AddMinutes(30),
+                today.AddDays(-3).AddHours(15),
+                today.AddDays(-4).AddHours(11),
+                today.AddDays(-10).AddHours(14),
+                today.AddHours(16).AddMinutes(30)
+            };
+            int[] testDurations = { 45, 30, 60, 45, 50, 35 };
+            double[] testPrices = { 450, 300, 650, 450, 500, 350 };
+            bool[] testDone = { true, true, true, true, true, false };
+
+            for (int i = 0; i < testClients.Length; i++)
+            {
+                ids[count] = nextId;
+                clients[count] = testClients[i];
+                masters[count] = testMasters[i];
+                serviceIds[count] = testServices[i];
+                dates[count] = testDates[i];
+                durations[count] = testDurations[i];
+                prices[count] = testPrices[i];
+                isDone[count] = testDone[i];
+
+                count++;
+                nextId++;
+            }
+
+            Console.WriteLine($"Додано 6 тестових записів. Всього записів: {count}.");
         }
 
         static int ReadInt(string prompt, int min, int max)
