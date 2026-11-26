@@ -146,6 +146,69 @@ namespace BarbershopApp
 
             Console.WriteLine(new string('-', 96));
             Console.WriteLine($"Записів: {count}.");
+
+            double weeklyRevenue = CalculateWeeklyRevenue(dates, prices, isDone, count);
+            Console.WriteLine($"Виторг за тиждень (виконані записи): {weeklyRevenue:F2} грн.");
+
+            ShowMasterWorkload(masters, durations, count);
+        }
+
+        static double CalculateWeeklyRevenue(DateTime[] dates, double[] prices, bool[] isDone, int count)
+        {
+            DateTime today = DateTime.Today;
+            DateTime weekStart = today.AddDays(-6);
+            double total = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (isDone[i] && dates[i].Date >= weekStart && dates[i].Date <= today)
+                {
+                    total += prices[i];
+                }
+            }
+
+            return total;
+        }
+
+        static void ShowMasterWorkload(string[] masters, int[] durations, int count)
+        {
+            string[] uniqueMasters = new string[count];
+            int[] masterCounts = new int[count];
+            int[] masterMinutes = new int[count];
+            int uniqueCount = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                int foundIndex = -1;
+
+                for (int j = 0; j < uniqueCount; j++)
+                {
+                    if (string.Equals(uniqueMasters[j], masters[i], StringComparison.OrdinalIgnoreCase))
+                    {
+                        foundIndex = j;
+                        break;
+                    }
+                }
+
+                if (foundIndex == -1)
+                {
+                    uniqueMasters[uniqueCount] = masters[i];
+                    masterCounts[uniqueCount] = 1;
+                    masterMinutes[uniqueCount] = durations[i];
+                    uniqueCount++;
+                }
+                else
+                {
+                    masterCounts[foundIndex]++;
+                    masterMinutes[foundIndex] += durations[i];
+                }
+            }
+
+            Console.WriteLine("\nЗавантаженість майстрів:");
+            for (int i = 0; i < uniqueCount; i++)
+            {
+                Console.WriteLine($"- {uniqueMasters[i],-12}: {masterCounts[i]} запис(ів), {masterMinutes[i]} хв");
+            }
         }
 
         static void AddRecord(
