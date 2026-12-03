@@ -52,6 +52,10 @@ namespace BarbershopApp
                         break;
 
                     case "4":
+                        EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                        Pause();
+                        break;
+
                     case "5":
                     case "6":
                     case "7":
@@ -304,6 +308,41 @@ namespace BarbershopApp
             }
         }
 
+        static void EditRecord(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє. Немає записів для зміни.");
+                return;
+            }
+
+            int id = ReadInt("Номер запису для зміни: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Запису №{id} немає.");
+                return;
+            }
+
+            Console.WriteLine($"\nРедагування запису №{ids[index]} (порожній Enter залишає поле без змін):");
+
+            clients[index] = ReadTextOrKeep("Клієнт", clients[index]);
+            masters[index] = ReadTextOrKeep("Майстер", masters[index]);
+            serviceIds[index] = ReadIntOrKeep("Код послуги (1-5)", serviceIds[index], 1, 5);
+            dates[index] = ReadDateTimeOrKeep("Дата й час (дд.мм.рррр гг:хх)", dates[index]);
+            durations[index] = ReadIntOrKeep("Тривалість у хвилинах (10-180)", durations[index], 10, 180);
+            prices[index] = ReadDoubleOrKeep("Ціна (грн, 50-10000)", prices[index], 50, 10000);
+            isDone[index] = ReadBoolOrKeep("Чи виконано (так/ні)", isDone[index]);
+
+            Console.WriteLine($"\nЗапис №{ids[index]} оновлено:");
+            PrintTableHeader();
+            PrintRecordRow(ids[index], clients[index], masters[index], serviceIds[index], dates[index], durations[index], prices[index], isDone[index]);
+        }
+
         static double CalculateWeeklyRevenue(DateTime[] dates, double[] prices, bool[] isDone, int count)
         {
             DateTime today = DateTime.Today;
@@ -513,6 +552,96 @@ namespace BarbershopApp
                 }
 
                 Console.WriteLine("Помилка: введіть 'так' або 'ні'.");
+            }
+        }
+
+        static string ReadTextOrKeep(string label, string current)
+        {
+            while (true)
+            {
+                Console.Write($"{label} [{current}]: ");
+                string input = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(input))
+                    return current;
+
+                if (input.Trim().Length >= 2)
+                    return input.Trim();
+
+                Console.WriteLine("Помилка: введіть текст (не менше 2 символів) або натисніть Enter.");
+            }
+        }
+
+        static int ReadIntOrKeep(string label, int current, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write($"{label} [{current}]: ");
+                string input = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(input))
+                    return current;
+
+                if (int.TryParse(input, out int result) && result >= min && result <= max)
+                    return result;
+
+                Console.WriteLine($"Помилка: введіть ціле число від {min} до {max} або натисніть Enter.");
+            }
+        }
+
+        static double ReadDoubleOrKeep(string label, double current, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write($"{label} [{current:F2}]: ");
+                string input = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(input))
+                    return current;
+
+                if (double.TryParse(input, out double result) && result >= min && result <= max)
+                    return result;
+
+                Console.WriteLine($"Помилка: введіть число від {min} до {max} або натисніть Enter.");
+            }
+        }
+
+        static DateTime ReadDateTimeOrKeep(string label, DateTime current)
+        {
+            string currentText = current.ToString("dd.MM.yyyy HH:mm");
+            while (true)
+            {
+                Console.Write($"{label} [{currentText}]: ");
+                string input = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(input))
+                    return current;
+
+                if (DateTime.TryParseExact(input.Trim(), "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+                    return result;
+
+                Console.WriteLine("Помилка: введіть дату й час у форматі дд.мм.рррр гг:хх або натисніть Enter.");
+            }
+        }
+
+        static bool ReadBoolOrKeep(string label, bool current)
+        {
+            string currentText = current ? "так" : "ні";
+            while (true)
+            {
+                Console.Write($"{label} [{currentText}]: ");
+                string input = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(input))
+                    return current;
+
+                string text = input.Trim().ToLower();
+                if (text == "так")
+                    return true;
+                if (text == "ні")
+                    return false;
+
+                Console.WriteLine("Помилка: введіть 'так', 'ні' або натисніть Enter.");
             }
         }
     }
