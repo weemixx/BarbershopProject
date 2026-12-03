@@ -47,6 +47,10 @@ namespace BarbershopApp
                         break;
 
                     case "3":
+                        SearchRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                        Pause();
+                        break;
+
                     case "4":
                     case "5":
                     case "6":
@@ -120,6 +124,24 @@ namespace BarbershopApp
             Console.WriteLine("- чи виконано (bool)");
         }
 
+        static void PrintTableHeader()
+        {
+            Console.WriteLine(
+                $"{"№",3} | {"Клієнт",-18} | {"Майстер",-12} | {"Послуга",7} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",8} | {"Виконано",8}");
+            Console.WriteLine(new string('-', 96));
+        }
+
+        static void PrintRecordRow(
+            int id, string client, string master, int serviceId,
+            DateTime date, int duration, double price, bool done)
+        {
+            string doneText = done ? "так" : "ні";
+            string dateText = date.ToString("dd.MM.yyyy HH:mm");
+
+            Console.WriteLine(
+                $"{id,3} | {client,-18} | {master,-12} | {serviceId,7} | {dateText,-16} | {duration,4} | {price,8:F2} | {doneText,8}");
+        }
+
         static void ShowRecords(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
@@ -131,17 +153,11 @@ namespace BarbershopApp
                 return;
             }
 
-            Console.WriteLine(
-                $"{"№",3} | {"Клієнт",-18} | {"Майстер",-12} | {"Послуга",7} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",8} | {"Виконано",8}");
-            Console.WriteLine(new string('-', 96));
+            PrintTableHeader();
 
             for (int i = 0; i < count; i++)
             {
-                string doneText = isDone[i] ? "так" : "ні";
-                string dateText = dates[i].ToString("dd.MM.yyyy HH:mm");
-
-                Console.WriteLine(
-                    $"{ids[i],3} | {clients[i],-18} | {masters[i],-12} | {serviceIds[i],7} | {dateText,-16} | {durations[i],4} | {prices[i],8:F2} | {doneText,8}");
+                PrintRecordRow(ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i]);
             }
 
             Console.WriteLine(new string('-', 96));
@@ -151,6 +167,141 @@ namespace BarbershopApp
             Console.WriteLine($"Виторг за тиждень (виконані записи): {weeklyRevenue:F2} грн.");
 
             ShowMasterWorkload(masters, durations, count);
+        }
+
+        static int FindIndexById(int[] ids, int count, int id)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        static void SearchRecords(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє. Шукати нічого.");
+                return;
+            }
+
+            Console.WriteLine("Пошук записів:");
+            Console.WriteLine("1 - За частиною імені клієнта");
+            Console.WriteLine("2 - За діапазоном ціни");
+            Console.Write("Ваш вибір: ");
+
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1":
+                    SearchByClient(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                    break;
+
+                case "2":
+                    SearchByPriceRange(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                    break;
+
+                default:
+                    Console.WriteLine("Невідомий варіант пошуку.");
+                    break;
+            }
+        }
+
+        static void SearchByClient(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            int count)
+        {
+            Console.Write("Введіть частину імені клієнта: ");
+            string query = Console.ReadLine();
+
+            if (query == null || query.Trim().Length == 0)
+            {
+                Console.WriteLine("Помилка: пошуковий запит не може бути порожнім.");
+                return;
+            }
+
+            query = query.Trim();
+            Console.WriteLine();
+
+            int found = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (clients[i].Contains(query))
+                {
+                    if (found == 0)
+                    {
+                        PrintTableHeader();
+                    }
+
+                    PrintRecordRow(ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i]);
+                    found++;
+                }
+            }
+
+            if (found == 0)
+            {
+                Console.WriteLine($"За запитом \"{query}\" нічого не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine(new string('-', 96));
+                Console.WriteLine($"Знайдено записів: {found}.");
+            }
+        }
+
+        static void SearchByPriceRange(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            int count)
+        {
+            double from = ReadDouble("Мінімальна ціна (грн): ", 0, 100000);
+            double to = ReadDouble("Максимальна ціна (грн): ", 0, 100000);
+
+            if (from > to)
+            {
+                Console.WriteLine("Помилка: нижня межа не може бути більшою за верхню.");
+                return;
+            }
+
+            Console.WriteLine();
+
+            int found = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (prices[i] >= from && prices[i] <= to)
+                {
+                    if (found == 0)
+                    {
+                        PrintTableHeader();
+                    }
+
+                    PrintRecordRow(ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i]);
+                    found++;
+                }
+            }
+
+            if (found == 0)
+            {
+                Console.WriteLine($"Записів із ціною від {from:F2} до {to:F2} грн не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine(new string('-', 96));
+                Console.WriteLine($"Знайдено записів: {found}.");
+            }
         }
 
         static double CalculateWeeklyRevenue(DateTime[] dates, double[] prices, bool[] isDone, int count)
