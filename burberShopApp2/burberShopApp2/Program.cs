@@ -79,6 +79,11 @@ namespace BarbershopApp
                         Pause();
                         break;
 
+                    case "12":
+                        ShowSummary(ids, masters, dates, durations, prices, isDone, count);
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("До побачення!");
@@ -113,6 +118,7 @@ namespace BarbershopApp
             Console.WriteLine("9  - Експорт у CSV");
             Console.WriteLine("10 - Заповнити тестовими даними");
             Console.WriteLine("11 - Про програму");
+            Console.WriteLine("12 - Підсумки");
             Console.WriteLine("0  - Вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -170,11 +176,6 @@ namespace BarbershopApp
 
             Console.WriteLine(new string('-', 96));
             Console.WriteLine($"Записів: {count}.");
-
-            double weeklyRevenue = CalculateWeeklyRevenue(dates, prices, isDone, count);
-            Console.WriteLine($"Виторг за тиждень (виконані записи): {weeklyRevenue:F2} грн.");
-
-            ShowMasterWorkload(masters, durations, count);
         }
 
         static int FindIndexById(int[] ids, int count, int id)
@@ -392,35 +393,68 @@ namespace BarbershopApp
             Console.WriteLine($"Запис №{id} видалено. Залишилося записів: {count}.");
         }
 
-        static double CalculateWeeklyRevenue(DateTime[] dates, double[] prices, bool[] isDone, int count)
+        static void CalculateSummary(
+            int[] ids, string[] masters, DateTime[] dates, int[] durations, double[] prices, bool[] isDone, int count,
+            out double weeklyRevenue,
+            out double maxPrice, out int maxPriceId,
+            out double minPrice, out int minPriceId,
+            out double averagePrice,
+            out string[] uniqueMasters, out int[] masterCounts, out int[] masterMinutes, out int uniqueMasterCount)
         {
-            DateTime today = DateTime.Today;
-            DateTime weekStart = today.AddDays(-6);
-            double total = 0;
-
-            for (int i = 0; i < count; i++)
+            if (count == 0)
             {
-                if (isDone[i] && dates[i].Date >= weekStart && dates[i].Date <= today)
-                {
-                    total += prices[i];
-                }
+                weeklyRevenue = 0;
+                maxPrice = 0;
+                maxPriceId = -1;
+                minPrice = 0;
+                minPriceId = -1;
+                averagePrice = 0;
+                uniqueMasters = new string[0];
+                masterCounts = new int[0];
+                masterMinutes = new int[0];
+                uniqueMasterCount = 0;
+                return;
             }
 
-            return total;
-        }
+            DateTime today = DateTime.Today;
+            DateTime weekStart = today.AddDays(-6);
 
-        static void ShowMasterWorkload(string[] masters, int[] durations, int count)
-        {
-            string[] uniqueMasters = new string[count];
-            int[] masterCounts = new int[count];
-            int[] masterMinutes = new int[count];
-            int uniqueCount = 0;
+            weeklyRevenue = 0;
+            double totalSum = 0;
+
+            maxPrice = prices[0];
+            maxPriceId = ids[0];
+            minPrice = prices[0];
+            minPriceId = ids[0];
+
+            uniqueMasters = new string[count];
+            masterCounts = new int[count];
+            masterMinutes = new int[count];
+            uniqueMasterCount = 0;
 
             for (int i = 0; i < count; i++)
             {
-                int foundIndex = -1;
+                totalSum += prices[i];
 
-                for (int j = 0; j < uniqueCount; j++)
+                if (prices[i] > maxPrice)
+                {
+                    maxPrice = prices[i];
+                    maxPriceId = ids[i];
+                }
+
+                if (prices[i] < minPrice)
+                {
+                    minPrice = prices[i];
+                    minPriceId = ids[i];
+                }
+
+                if (isDone[i] && dates[i].Date >= weekStart && dates[i].Date <= today)
+                {
+                    weeklyRevenue += prices[i];
+                }
+
+                int foundIndex = -1;
+                for (int j = 0; j < uniqueMasterCount; j++)
                 {
                     if (string.Equals(uniqueMasters[j], masters[i], StringComparison.OrdinalIgnoreCase))
                     {
@@ -431,10 +465,10 @@ namespace BarbershopApp
 
                 if (foundIndex == -1)
                 {
-                    uniqueMasters[uniqueCount] = masters[i];
-                    masterCounts[uniqueCount] = 1;
-                    masterMinutes[uniqueCount] = durations[i];
-                    uniqueCount++;
+                    uniqueMasters[uniqueMasterCount] = masters[i];
+                    masterCounts[uniqueMasterCount] = 1;
+                    masterMinutes[uniqueMasterCount] = durations[i];
+                    uniqueMasterCount++;
                 }
                 else
                 {
@@ -443,8 +477,36 @@ namespace BarbershopApp
                 }
             }
 
+            averagePrice = totalSum / count;
+        }
+
+        static void ShowSummary(
+            int[] ids, string[] masters, DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє. Немає даних для підрахунку підсумків.");
+                return;
+            }
+
+            CalculateSummary(
+                ids, masters, dates, durations, prices, isDone, count,
+                out double weeklyRevenue,
+                out double maxPrice, out int maxPriceId,
+                out double minPrice, out int minPriceId,
+                out double averagePrice,
+                out string[] uniqueMasters, out int[] masterCounts, out int[] masterMinutes, out int uniqueMasterCount);
+
+            Console.WriteLine("=== Підсумки по барбершопу ===");
+            Console.WriteLine($"Кількість записів: {count}");
+            Console.WriteLine($"Виторг за тиждень (виконані записи): {weeklyRevenue:F2} грн");
+            Console.WriteLine($"Найдорожчий запис: {maxPrice:F2} грн (запис №{maxPriceId})");
+            Console.WriteLine($"Найдешевший запис: {minPrice:F2} грн (запис №{minPriceId})");
+            Console.WriteLine($"Середня ціна запису: {averagePrice:F2} грн");
+
             Console.WriteLine("\nЗавантаженість майстрів:");
-            for (int i = 0; i < uniqueCount; i++)
+            for (int i = 0; i < uniqueMasterCount; i++)
             {
                 Console.WriteLine($"- {uniqueMasters[i],-12}: {masterCounts[i]} запис(ів), {masterMinutes[i]} хв");
             }
