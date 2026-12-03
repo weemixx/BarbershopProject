@@ -57,6 +57,10 @@ namespace BarbershopApp
                         break;
 
                     case "5":
+                        DeleteRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count);
+                        Pause();
+                        break;
+
                     case "6":
                     case "7":
                     case "8":
@@ -341,6 +345,51 @@ namespace BarbershopApp
             Console.WriteLine($"\nЗапис №{ids[index]} оновлено:");
             PrintTableHeader();
             PrintRecordRow(ids[index], clients[index], masters[index], serviceIds[index], dates[index], durations[index], prices[index], isDone[index]);
+        }
+
+        static void DeleteRecord(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            ref int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє. Немає записів для видалення.");
+                return;
+            }
+
+            int id = ReadInt("Номер запису для видалення: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Запису №{id} немає.");
+                return;
+            }
+
+            Console.Write($"Справді видалити запис №{id} ({clients[index]})? (так/ні): ");
+            string confirm = Console.ReadLine();
+
+            if (confirm == null || confirm.Trim().ToLower() != "так")
+            {
+                Console.WriteLine("Видалення скасовано.");
+                return;
+            }
+
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                clients[i] = clients[i + 1];
+                masters[i] = masters[i + 1];
+                serviceIds[i] = serviceIds[i + 1];
+                dates[i] = dates[i + 1];
+                durations[i] = durations[i + 1];
+                prices[i] = prices[i + 1];
+                isDone[i] = isDone[i + 1];
+            }
+
+            count--;
+            Console.WriteLine($"Запис №{id} видалено. Залишилося записів: {count}.");
         }
 
         static double CalculateWeeklyRevenue(DateTime[] dates, double[] prices, bool[] isDone, int count)
