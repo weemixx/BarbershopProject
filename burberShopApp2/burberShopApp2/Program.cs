@@ -45,22 +45,22 @@ namespace BarbershopApp
                 switch (choice)
                 {
                     case "1":
-                        ShowRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                        ShowRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
                         Pause();
                         break;
 
                     case "2":
-                        AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity);
+                        AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
                         Pause();
                         break;
 
                     case "3":
-                        SearchRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                        SearchRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
                         Pause();
                         break;
 
                     case "4":
-                        EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                        EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
                         Pause();
                         break;
 
@@ -78,7 +78,7 @@ namespace BarbershopApp
                         break;
 
                     case "10":
-                        FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity);
+                        FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
                         Pause();
                         break;
 
@@ -141,7 +141,8 @@ namespace BarbershopApp
         {
             Console.WriteLine("Тема проєкту: Барбершоп (варіант 19)");
             Console.WriteLine("Головна сутність: Запис");
-            Console.WriteLine("Перелік полів:");
+            Console.WriteLine("Довідник: Послуга");
+            Console.WriteLine("Перелік полів запису:");
             Console.WriteLine("- номер запису (int)");
             Console.WriteLine("- клієнт (string)");
             Console.WriteLine("- майстер (string)");
@@ -150,6 +151,99 @@ namespace BarbershopApp
             Console.WriteLine("- тривалість у хвилинах (int)");
             Console.WriteLine("- ціна (double)");
             Console.WriteLine("- чи виконано (bool)");
+        }
+
+        static string GetServiceName(int id, int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
+        {
+            for (int i = 0; i < serviceCatCount; i++)
+            {
+                if (serviceCatIds[i] == id)
+                {
+                    return serviceCatNames[i];
+                }
+            }
+
+            return "(невідома)";
+        }
+
+        static bool HasActiveServices(bool[] serviceCatActive, int serviceCatCount)
+        {
+            for (int i = 0; i < serviceCatCount; i++)
+            {
+                if (serviceCatActive[i])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        static bool IsActiveService(int id, int[] serviceCatIds, bool[] serviceCatActive, int serviceCatCount)
+        {
+            for (int i = 0; i < serviceCatCount; i++)
+            {
+                if (serviceCatIds[i] == id && serviceCatActive[i])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        static void ShowActiveServices(int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount)
+        {
+            Console.WriteLine("Доступні послуги:");
+            for (int i = 0; i < serviceCatCount; i++)
+            {
+                if (serviceCatActive[i])
+                {
+                    Console.WriteLine($"  {serviceCatIds[i]} - {serviceCatNames[i]}");
+                }
+            }
+        }
+
+        static int ReadActiveServiceId(int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount)
+        {
+            ShowActiveServices(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+
+            while (true)
+            {
+                int id = ReadInt("Код послуги: ", 1, int.MaxValue);
+                if (IsActiveService(id, serviceCatIds, serviceCatActive, serviceCatCount))
+                {
+                    return id;
+                }
+
+                Console.WriteLine("Помилка: оберіть код активної послуги зі списку вище.");
+            }
+        }
+
+        static int ReadActiveServiceIdOrKeep(
+            int currentId,
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount)
+        {
+            string currentName = GetServiceName(currentId, serviceCatIds, serviceCatNames, serviceCatCount);
+            ShowActiveServices(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+
+            while (true)
+            {
+                Console.Write($"Код послуги [{currentId} - {currentName}]: ");
+                string input = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    return currentId;
+                }
+
+                if (int.TryParse(input.Trim(), out int id) && IsActiveService(id, serviceCatIds, serviceCatActive, serviceCatCount))
+                {
+                    return id;
+                }
+
+                Console.WriteLine("Помилка: введіть код активної послуги зі списку або натисніть Enter.");
+            }
         }
 
         static void ManageServices(
@@ -274,25 +368,28 @@ namespace BarbershopApp
         static void PrintTableHeader()
         {
             Console.WriteLine(
-                $"{"№",3} | {"Клієнт",-18} | {"Майстер",-12} | {"Послуга",7} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",8} | {"Виконано",8}");
-            Console.WriteLine(new string('-', 96));
+                $"{"№",3} | {"Клієнт",-18} | {"Майстер",-12} | {"Послуга",-24} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",8} | {"Виконано",8}");
+            Console.WriteLine(new string('-', 114));
         }
 
         static void PrintRecordRow(
             int id, string client, string master, int serviceId,
-            DateTime date, int duration, double price, bool done)
+            DateTime date, int duration, double price, bool done,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
         {
             string doneText = done ? "так" : "ні";
             string dateText = date.ToString("dd.MM.yyyy HH:mm");
+            string serviceName = GetServiceName(serviceId, serviceCatIds, serviceCatNames, serviceCatCount);
 
             Console.WriteLine(
-                $"{id,3} | {client,-18} | {master,-12} | {serviceId,7} | {dateText,-16} | {duration,4} | {price,8:F2} | {doneText,8}");
+                $"{id,3} | {client,-18} | {master,-12} | {serviceName,-24} | {dateText,-16} | {duration,4} | {price,8:F2} | {doneText,8}");
         }
 
         static void ShowRecords(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            int count)
+            int count,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
         {
             if (count == 0)
             {
@@ -304,10 +401,12 @@ namespace BarbershopApp
 
             for (int i = 0; i < count; i++)
             {
-                PrintRecordRow(ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i]);
+                PrintRecordRow(
+                    ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i],
+                    serviceCatIds, serviceCatNames, serviceCatCount);
             }
 
-            Console.WriteLine(new string('-', 96));
+            Console.WriteLine(new string('-', 114));
             Console.WriteLine($"Записів: {count}.");
         }
 
@@ -327,7 +426,8 @@ namespace BarbershopApp
         static void SearchRecords(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            int count)
+            int count,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
         {
             if (count == 0)
             {
@@ -346,11 +446,11 @@ namespace BarbershopApp
             switch (choice)
             {
                 case "1":
-                    SearchByClient(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                    SearchByClient(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
                     break;
 
                 case "2":
-                    SearchByPriceRange(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                    SearchByPriceRange(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
                     break;
 
                 default:
@@ -362,7 +462,8 @@ namespace BarbershopApp
         static void SearchByClient(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            int count)
+            int count,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
         {
             Console.Write("Введіть частину імені клієнта: ");
             string query = Console.ReadLine();
@@ -387,7 +488,9 @@ namespace BarbershopApp
                         PrintTableHeader();
                     }
 
-                    PrintRecordRow(ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i]);
+                    PrintRecordRow(
+                        ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i],
+                        serviceCatIds, serviceCatNames, serviceCatCount);
                     found++;
                 }
             }
@@ -398,7 +501,7 @@ namespace BarbershopApp
             }
             else
             {
-                Console.WriteLine(new string('-', 96));
+                Console.WriteLine(new string('-', 114));
                 Console.WriteLine($"Знайдено записів: {found}.");
             }
         }
@@ -406,7 +509,8 @@ namespace BarbershopApp
         static void SearchByPriceRange(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            int count)
+            int count,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
         {
             double from = ReadDouble("Мінімальна ціна (грн): ", 0, 100000);
             double to = ReadDouble("Максимальна ціна (грн): ", 0, 100000);
@@ -430,7 +534,9 @@ namespace BarbershopApp
                         PrintTableHeader();
                     }
 
-                    PrintRecordRow(ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i]);
+                    PrintRecordRow(
+                        ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i],
+                        serviceCatIds, serviceCatNames, serviceCatCount);
                     found++;
                 }
             }
@@ -441,7 +547,7 @@ namespace BarbershopApp
             }
             else
             {
-                Console.WriteLine(new string('-', 96));
+                Console.WriteLine(new string('-', 114));
                 Console.WriteLine($"Знайдено записів: {found}.");
             }
         }
@@ -449,7 +555,8 @@ namespace BarbershopApp
         static void EditRecord(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            int count)
+            int count,
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount)
         {
             if (count == 0)
             {
@@ -470,7 +577,16 @@ namespace BarbershopApp
 
             clients[index] = ReadTextOrKeep("Клієнт", clients[index]);
             masters[index] = ReadTextOrKeep("Майстер", masters[index]);
-            serviceIds[index] = ReadIntOrKeep("Код послуги (1-5)", serviceIds[index], 1, 5);
+
+            if (HasActiveServices(serviceCatActive, serviceCatCount))
+            {
+                serviceIds[index] = ReadActiveServiceIdOrKeep(serviceIds[index], serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+            }
+            else
+            {
+                Console.WriteLine("У довіднику немає активних послуг — послугу залишено без змін.");
+            }
+
             dates[index] = ReadDateTimeOrKeep("Дата й час (дд.мм.рррр гг:хх)", dates[index]);
             durations[index] = ReadIntOrKeep("Тривалість у хвилинах (10-180)", durations[index], 10, 180);
             prices[index] = ReadDoubleOrKeep("Ціна (грн, 50-10000)", prices[index], 50, 10000);
@@ -478,7 +594,9 @@ namespace BarbershopApp
 
             Console.WriteLine($"\nЗапис №{ids[index]} оновлено:");
             PrintTableHeader();
-            PrintRecordRow(ids[index], clients[index], masters[index], serviceIds[index], dates[index], durations[index], prices[index], isDone[index]);
+            PrintRecordRow(
+                ids[index], clients[index], masters[index], serviceIds[index], dates[index], durations[index], prices[index], isDone[index],
+                serviceCatIds, serviceCatNames, serviceCatCount);
         }
 
         static void DeleteRecord(
@@ -648,7 +766,8 @@ namespace BarbershopApp
         static void AddRecord(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            ref int count, ref int nextId, int capacity)
+            ref int count, ref int nextId, int capacity,
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount)
         {
             if (count == capacity)
             {
@@ -656,9 +775,15 @@ namespace BarbershopApp
                 return;
             }
 
+            if (!HasActiveServices(serviceCatActive, serviceCatCount))
+            {
+                Console.WriteLine("Помилка: у довіднику немає активних послуг. Спочатку додайте послугу (пункт 13).");
+                return;
+            }
+
             string client = ReadText("Клієнт: ");
             string master = ReadText("Майстер: ");
-            int serviceId = ReadInt("Код послуги (1-5): ", 1, 5);
+            int serviceId = ReadActiveServiceId(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
             DateTime date = ReadDateTime("Дата й час (дд.мм.рррр гг:хх): ");
             int duration = ReadInt("Тривалість у хвилинах (10-180): ", 10, 180);
             double price = ReadDouble("Ціна (грн, 50-10000): ", 50, 10000);
@@ -682,7 +807,9 @@ namespace BarbershopApp
         static void FillTestData(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            ref int count, ref int nextId, int capacity)
+            ref int count, ref int nextId, int capacity,
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
+            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity)
         {
             if (count + 6 > capacity)
             {
@@ -690,9 +817,49 @@ namespace BarbershopApp
                 return;
             }
 
+            if (serviceCatCount == 0 && serviceCatCapacity >= 5)
+            {
+                string[] defaultServices =
+                {
+                    "Чоловіча стрижка",
+                    "Стрижка бороди",
+                    "Комплекс стрижка+борода",
+                    "Королівське гоління",
+                    "Дитяча стрижка"
+                };
+
+                for (int i = 0; i < defaultServices.Length; i++)
+                {
+                    serviceCatIds[serviceCatCount] = nextServiceCatId;
+                    serviceCatNames[serviceCatCount] = defaultServices[i];
+                    serviceCatActive[serviceCatCount] = true;
+                    serviceCatCount++;
+                    nextServiceCatId++;
+                }
+
+                Console.WriteLine("Довідник послуг заповнено 5 базовими позиціями.");
+            }
+
+            int[] activeServiceIds = new int[serviceCatCount];
+            int activeCount = 0;
+            for (int i = 0; i < serviceCatCount; i++)
+            {
+                if (serviceCatActive[i])
+                {
+                    activeServiceIds[activeCount] = serviceCatIds[i];
+                    activeCount++;
+                }
+            }
+
+            if (activeCount == 0)
+            {
+                Console.WriteLine("Помилка: у довіднику немає активних послуг для створення тестових записів.");
+                return;
+            }
+
             string[] testClients = { "Іван Петренко", "Олег Коваленко", "Максим Бондар", "Дмитро Шевченко", "Андрій Ткаченко", "Сергій Мельник" };
             string[] testMasters = { "Олександр", "Тарас", "Олександр", "Богдан", "Тарас", "Олександр" };
-            int[] testServices = { 1, 2, 3, 1, 4, 2 };
+            int[] testServiceOffsets = { 0, 1, 2, 0, 3, 1 };
             DateTime today = DateTime.Today;
             DateTime[] testDates =
             {
@@ -700,8 +867,8 @@ namespace BarbershopApp
                 today.AddDays(-2).AddHours(12).AddMinutes(30),
                 today.AddDays(-3).AddHours(15),
                 today.AddDays(-4).AddHours(11),
-                today.AddDays(-10).AddHours(14),
-                today.AddHours(16).AddMinutes(30)
+                today.AddMonths(-1).AddHours(14),
+                today.AddMonths(-2).AddHours(16).AddMinutes(30)
             };
             int[] testDurations = { 45, 30, 60, 45, 50, 35 };
             double[] testPrices = { 450, 300, 650, 450, 500, 350 };
@@ -712,7 +879,7 @@ namespace BarbershopApp
                 ids[count] = nextId;
                 clients[count] = testClients[i];
                 masters[count] = testMasters[i];
-                serviceIds[count] = testServices[i];
+                serviceIds[count] = activeServiceIds[testServiceOffsets[i] % activeCount];
                 dates[count] = testDates[i];
                 durations[count] = testDurations[i];
                 prices[count] = testPrices[i];
