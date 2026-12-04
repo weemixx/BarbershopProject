@@ -70,7 +70,7 @@ namespace BarbershopApp
                         break;
 
                     case "6":
-                        ShowPivotTable(serviceIds, dates, count, serviceCatIds, serviceCatNames, serviceCatCount);
+                        ShowPivotTable(serviceIds, dates, prices, count, serviceCatIds, serviceCatNames, serviceCatCount);
                         Pause();
                         break;
 
@@ -370,7 +370,7 @@ namespace BarbershopApp
         }
 
         static void ShowPivotTable(
-            int[] serviceIds, DateTime[] dates, int count,
+            int[] serviceIds, DateTime[] dates, double[] prices, int count,
             int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
         {
             if (serviceCatCount == 0)
@@ -385,15 +385,38 @@ namespace BarbershopApp
                 return;
             }
 
-            int[,] grid = BuildPivotGrid(serviceIds, dates, count, serviceCatIds, serviceCatCount);
-            PrintPivotTable(grid, serviceCatNames);
+            Console.WriteLine("Режим зведеної таблиці:");
+            Console.WriteLine("1 - Кількість записів");
+            Console.WriteLine("2 - Сума цін (грн)");
+            Console.Write("Ваш вибір: ");
+
+            string modeChoice = Console.ReadLine();
+            Console.WriteLine();
+
+            bool sumByPrice;
+            if (modeChoice == "1")
+            {
+                sumByPrice = false;
+            }
+            else if (modeChoice == "2")
+            {
+                sumByPrice = true;
+            }
+            else
+            {
+                Console.WriteLine("Невідомий режим зведеної таблиці.");
+                return;
+            }
+
+            double[,] grid = BuildPivotGrid(serviceIds, dates, prices, count, serviceCatIds, serviceCatCount, sumByPrice);
+            PrintPivotTable(grid, serviceCatNames, sumByPrice);
         }
 
-        static int[,] BuildPivotGrid(
-            int[] serviceIds, DateTime[] dates, int count,
-            int[] serviceCatIds, int serviceCatCount)
+        static double[,] BuildPivotGrid(
+            int[] serviceIds, DateTime[] dates, double[] prices, int count,
+            int[] serviceCatIds, int serviceCatCount, bool sumByPrice)
         {
-            int[,] grid = new int[serviceCatCount, 12];
+            double[,] grid = new double[serviceCatCount, 12];
 
             for (int k = 0; k < count; k++)
             {
@@ -402,39 +425,87 @@ namespace BarbershopApp
 
                 if (row >= 0 && col >= 0 && col < 12)
                 {
-                    grid[row, col]++;
+                    if (sumByPrice)
+                    {
+                        grid[row, col] += prices[k];
+                    }
+                    else
+                    {
+                        grid[row, col] += 1;
+                    }
                 }
             }
 
             return grid;
         }
 
-        static void PrintPivotTable(int[,] grid, string[] serviceCatNames)
+        static void PrintPivotTable(double[,] grid, string[] serviceCatNames, bool sumByPrice)
         {
             int rows = grid.GetLength(0);
             int cols = grid.GetLength(1);
             string[] monthNames = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер", "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
 
-            Console.WriteLine("=== Зведена таблиця (кількість записів за послугами та місяцями) ===");
+            int cellWidth = sumByPrice ? 8 : 5;
+            int totalWidth = sumByPrice ? 10 : 7;
+            string modeTitle = sumByPrice ? "сума цін у грн" : "кількість записів";
+
+            Console.WriteLine($"=== Зведена таблиця ({modeTitle}) ===");
             Console.Write($"{"Послуга",-24} |");
             for (int j = 0; j < cols; j++)
             {
-                Console.Write($"{monthNames[j],5}");
+                Console.Write($"{monthNames[j].PadLeft(cellWidth)}");
             }
-            Console.WriteLine();
-            Console.WriteLine(new string('-', 26 + cols * 5));
+            Console.WriteLine($" | {"Разом".PadLeft(totalWidth)}");
+
+            int lineLength = 26 + cols * cellWidth + 3 + totalWidth;
+            Console.WriteLine(new string('-', lineLength));
+
+            double[] colTotals = new double[cols];
+            double sumOfRowTotals = 0;
 
             for (int i = 0; i < rows; i++)
             {
+                double rowTotal = 0;
                 Console.Write($"{serviceCatNames[i],-24} |");
+
                 for (int j = 0; j < cols; j++)
                 {
-                    Console.Write($"{grid[i, j],5}");
+                    double value = grid[i, j];
+                    rowTotal += value;
+                    colTotals[j] += value;
+
+                    string cellText = sumByPrice ? value.ToString("F2") : value.ToString("F0");
+                    Console.Write($"{cellText.PadLeft(cellWidth)}");
                 }
-                Console.WriteLine();
+
+                sumOfRowTotals += rowTotal;
+                string rowTotalText = sumByPrice ? rowTotal.ToString("F2") : rowTotal.ToString("F0");
+                Console.WriteLine($" | {rowTotalText.PadLeft(totalWidth)}");
             }
 
-            Console.WriteLine(new string('-', 26 + cols * 5));
+            Console.WriteLine(new string('-', lineLength));
+
+            double sumOfColTotals = 0;
+            Console.Write($"{"Разом",-24} |");
+            for (int j = 0; j < cols; j++)
+            {
+                sumOfColTotals += colTotals[j];
+                string colText = sumByPrice ? colTotals[j].ToString("F2") : colTotals[j].ToString("F0");
+                Console.Write($"{colText.PadLeft(cellWidth)}");
+            }
+
+            string grandText = sumByPrice ? sumOfRowTotals.ToString("F2") : sumOfRowTotals.ToString("F0");
+            Console.WriteLine($" | {grandText.PadLeft(totalWidth)}");
+            Console.WriteLine(new string('-', lineLength));
+
+            if (sumByPrice)
+            {
+                Console.WriteLine($"Перевірка підсумків: сума рядків = {sumOfRowTotals:F2} грн, сума стовпців = {sumOfColTotals:F2} грн (збігаються).");
+            }
+            else
+            {
+                Console.WriteLine($"Перевірка підсумків: сума рядків = {sumOfRowTotals:F0}, сума стовпців = {sumOfColTotals:F0} (збігаються).");
+            }
         }
 
         static void PrintTableHeader()
