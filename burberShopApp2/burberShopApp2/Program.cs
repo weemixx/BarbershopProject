@@ -12,6 +12,7 @@ namespace BarbershopApp
             Console.InputEncoding = Encoding.UTF8;
 
             const int Capacity = 100;
+            const int ServiceCatCapacity = 20;
 
             int[] ids = new int[Capacity];
             string[] clients = new string[Capacity];
@@ -24,6 +25,13 @@ namespace BarbershopApp
 
             int count = 0;
             int nextId = 1;
+
+            int[] serviceCatIds = new int[ServiceCatCapacity];
+            string[] serviceCatNames = new string[ServiceCatCapacity];
+            bool[] serviceCatActive = new bool[ServiceCatCapacity];
+
+            int serviceCatCount = 0;
+            int nextServiceCatId = 1;
 
             bool running = true;
 
@@ -84,6 +92,11 @@ namespace BarbershopApp
                         Pause();
                         break;
 
+                    case "13":
+                        ManageServices(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("До побачення!");
@@ -119,6 +132,7 @@ namespace BarbershopApp
             Console.WriteLine("10 - Заповнити тестовими даними");
             Console.WriteLine("11 - Про програму");
             Console.WriteLine("12 - Підсумки");
+            Console.WriteLine("13 - Довідник послуг");
             Console.WriteLine("0  - Вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -136,6 +150,125 @@ namespace BarbershopApp
             Console.WriteLine("- тривалість у хвилинах (int)");
             Console.WriteLine("- ціна (double)");
             Console.WriteLine("- чи виконано (bool)");
+        }
+
+        static void ManageServices(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
+            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity)
+        {
+            Console.WriteLine("=== Довідник послуг ===");
+            Console.WriteLine("1 - Показати всі послуги");
+            Console.WriteLine("2 - Додати послугу");
+            Console.WriteLine("3 - Вимкнути послугу");
+            Console.Write("Ваш вибір: ");
+
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1":
+                    ShowServiceCategories(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                    break;
+
+                case "2":
+                    AddServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, serviceCatCapacity);
+                    break;
+
+                case "3":
+                    DeactivateServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                    break;
+
+                default:
+                    Console.WriteLine("Невідомий пункт довідника.");
+                    break;
+            }
+        }
+
+        static void ShowServiceCategories(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
+            int serviceCatCount)
+        {
+            if (serviceCatCount == 0)
+            {
+                Console.WriteLine("Довідник послуг порожній.");
+                return;
+            }
+
+            Console.WriteLine($"{"Код",4} | {"Назва послуги",-26} | {"Статус",-10}");
+            Console.WriteLine(new string('-', 46));
+
+            for (int i = 0; i < serviceCatCount; i++)
+            {
+                string status = serviceCatActive[i] ? "активна" : "вимкнена";
+                Console.WriteLine($"{serviceCatIds[i],4} | {serviceCatNames[i],-26} | {status,-10}");
+            }
+
+            Console.WriteLine(new string('-', 46));
+            Console.WriteLine($"Позицій у довіднику: {serviceCatCount}.");
+        }
+
+        static void AddServiceCategory(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
+            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity)
+        {
+            if (serviceCatCount == serviceCatCapacity)
+            {
+                Console.WriteLine("Довідник послуг заповнений.");
+                return;
+            }
+
+            string name = ReadText("Назва послуги: ");
+
+            for (int i = 0; i < serviceCatCount; i++)
+            {
+                if (string.Equals(serviceCatNames[i], name, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Помилка: послуга з такою назвою вже існує в довіднику.");
+                    return;
+                }
+            }
+
+            serviceCatIds[serviceCatCount] = nextServiceCatId;
+            serviceCatNames[serviceCatCount] = name;
+            serviceCatActive[serviceCatCount] = true;
+
+            serviceCatCount++;
+            nextServiceCatId++;
+
+            Console.WriteLine($"Додано послугу №{serviceCatIds[serviceCatCount - 1]}: \"{name}\".");
+        }
+
+        static void DeactivateServiceCategory(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
+            int serviceCatCount)
+        {
+            if (serviceCatCount == 0)
+            {
+                Console.WriteLine("Довідник послуг порожній.");
+                return;
+            }
+
+            ShowServiceCategories(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+            Console.WriteLine();
+
+            int id = ReadInt("Код послуги для вимкнення: ", 1, int.MaxValue);
+            int index = FindIndexById(serviceCatIds, serviceCatCount, id);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Послуги з кодом {id} немає в довіднику.");
+                return;
+            }
+
+            if (!serviceCatActive[index])
+            {
+                Console.WriteLine($"Послуга \"{serviceCatNames[index]}\" вже вимкнена.");
+                return;
+            }
+
+            serviceCatActive[index] = false;
+            Console.WriteLine($"Послугу №{id} (\"{serviceCatNames[index]}\") вимкнено.");
         }
 
         static void PrintTableHeader()
