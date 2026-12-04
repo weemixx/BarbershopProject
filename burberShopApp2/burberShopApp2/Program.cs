@@ -70,6 +70,10 @@ namespace BarbershopApp
                         break;
 
                     case "6":
+                        ShowPivotTable(serviceIds, dates, count, serviceCatIds, serviceCatNames, serviceCatCount);
+                        Pause();
+                        break;
+
                     case "7":
                     case "8":
                     case "9":
@@ -363,6 +367,74 @@ namespace BarbershopApp
 
             serviceCatActive[index] = false;
             Console.WriteLine($"Послугу №{id} (\"{serviceCatNames[index]}\") вимкнено.");
+        }
+
+        static void ShowPivotTable(
+            int[] serviceIds, DateTime[] dates, int count,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
+        {
+            if (serviceCatCount == 0)
+            {
+                Console.WriteLine("Довідник послуг порожній. Немає рядків для зведеної таблиці.");
+                return;
+            }
+
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище записів порожнє. Немає даних для зведеної таблиці.");
+                return;
+            }
+
+            int[,] grid = BuildPivotGrid(serviceIds, dates, count, serviceCatIds, serviceCatCount);
+            PrintPivotTable(grid, serviceCatNames);
+        }
+
+        static int[,] BuildPivotGrid(
+            int[] serviceIds, DateTime[] dates, int count,
+            int[] serviceCatIds, int serviceCatCount)
+        {
+            int[,] grid = new int[serviceCatCount, 12];
+
+            for (int k = 0; k < count; k++)
+            {
+                int row = FindIndexById(serviceCatIds, serviceCatCount, serviceIds[k]);
+                int col = dates[k].Month - 1;
+
+                if (row >= 0 && col >= 0 && col < 12)
+                {
+                    grid[row, col]++;
+                }
+            }
+
+            return grid;
+        }
+
+        static void PrintPivotTable(int[,] grid, string[] serviceCatNames)
+        {
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+            string[] monthNames = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер", "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
+
+            Console.WriteLine("=== Зведена таблиця (кількість записів за послугами та місяцями) ===");
+            Console.Write($"{"Послуга",-24} |");
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write($"{monthNames[j],5}");
+            }
+            Console.WriteLine();
+            Console.WriteLine(new string('-', 26 + cols * 5));
+
+            for (int i = 0; i < rows; i++)
+            {
+                Console.Write($"{serviceCatNames[i],-24} |");
+                for (int j = 0; j < cols; j++)
+                {
+                    Console.Write($"{grid[i, j],5}");
+                }
+                Console.WriteLine();
+            }
+
+            Console.WriteLine(new string('-', 26 + cols * 5));
         }
 
         static void PrintTableHeader()
