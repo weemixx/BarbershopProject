@@ -9,7 +9,7 @@ namespace BarbershopApp
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-            Console.InputEncoding = Encoding.UTF8;
+            Console.InputEncoding = Encoding.Unicode;
 
             const int Capacity = 100;
             const int ServiceCatCapacity = 20;
@@ -662,22 +662,21 @@ namespace BarbershopApp
             int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
         {
             Console.Write("Введіть частину імені клієнта: ");
-            string query = Console.ReadLine();
+            string query = Normalize(Console.ReadLine());
 
-            if (query == null || query.Trim().Length == 0)
+            if (query.Length == 0)
             {
                 Console.WriteLine("Помилка: пошуковий запит не може бути порожнім.");
                 return;
             }
 
-            query = query.Trim();
             Console.WriteLine();
 
             int found = 0;
 
             for (int i = 0; i < count; i++)
             {
-                if (clients[i].Contains(query))
+                if (clients[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     if (found == 0)
                     {
@@ -693,7 +692,7 @@ namespace BarbershopApp
 
             if (found == 0)
             {
-                Console.WriteLine($"За запитом \"{query}\" нічого не знайдено.");
+                Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
             }
             else
             {
