@@ -39,7 +39,7 @@ namespace BarbershopApp
             {
                 ShowMenu();
 
-                string choice = Console.ReadLine();
+                string choice = Normalize(Console.ReadLine());
                 Console.WriteLine();
 
                 switch (choice)
@@ -119,6 +119,45 @@ namespace BarbershopApp
             Console.WriteLine("\nНатисніть будь-яку клавішу...");
             Console.ReadKey(true);
             Console.Clear();
+        }
+
+        static string Normalize(string input)
+        {
+            if (input == null)
+                return "";
+
+            string result = input.Trim();
+
+            while (result.Contains("  "))
+            {
+                result = result.Replace("  ", " ");
+            }
+
+            return result;
+        }
+
+        static bool LooksLikeName(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return false;
+
+            int letterCount = 0;
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+
+                if (char.IsLetter(c))
+                {
+                    letterCount++;
+                }
+                else if (c != ' ' && c != '-' && c != '\'' && c != '’')
+                {
+                    return false;
+                }
+            }
+
+            return letterCount >= 2;
         }
 
         static void ShowMenu()
@@ -234,14 +273,14 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write($"Код послуги [{currentId} - {currentName}]: ");
-                string input = Console.ReadLine();
+                string input = Normalize(Console.ReadLine());
 
-                if (string.IsNullOrWhiteSpace(input))
+                if (input.Length == 0)
                 {
                     return currentId;
                 }
 
-                if (int.TryParse(input.Trim(), out int id) && IsActiveService(id, serviceCatIds, serviceCatActive, serviceCatCount))
+                if (int.TryParse(input, out int id) && IsActiveService(id, serviceCatIds, serviceCatActive, serviceCatCount))
                 {
                     return id;
                 }
@@ -260,7 +299,7 @@ namespace BarbershopApp
             Console.WriteLine("3 - Вимкнути послугу");
             Console.Write("Ваш вибір: ");
 
-            string choice = Console.ReadLine();
+            string choice = Normalize(Console.ReadLine());
             Console.WriteLine();
 
             switch (choice)
@@ -316,7 +355,7 @@ namespace BarbershopApp
                 return;
             }
 
-            string name = ReadText("Назва послуги: ");
+            string name = ReadName("Назва послуги: ", 2, 60);
 
             for (int i = 0; i < serviceCatCount; i++)
             {
@@ -390,7 +429,7 @@ namespace BarbershopApp
             Console.WriteLine("2 - Сума цін (грн)");
             Console.Write("Ваш вибір: ");
 
-            string modeChoice = Console.ReadLine();
+            string modeChoice = Normalize(Console.ReadLine());
             Console.WriteLine();
 
             bool sumByPrice;
@@ -583,7 +622,7 @@ namespace BarbershopApp
             Console.WriteLine("2 - За діапазоном ціни");
             Console.Write("Ваш вибір: ");
 
-            string choice = Console.ReadLine();
+            string choice = Normalize(Console.ReadLine());
             Console.WriteLine();
 
             switch (choice)
@@ -718,8 +757,8 @@ namespace BarbershopApp
 
             Console.WriteLine($"\nРедагування запису №{ids[index]} (порожній Enter залишає поле без змін):");
 
-            clients[index] = ReadTextOrKeep("Клієнт", clients[index]);
-            masters[index] = ReadTextOrKeep("Майстер", masters[index]);
+            clients[index] = ReadNameOrKeep("Клієнт", clients[index], 2, 60);
+            masters[index] = ReadNameOrKeep("Майстер", masters[index], 2, 60);
 
             if (HasActiveServices(serviceCatActive, serviceCatCount))
             {
@@ -763,9 +802,9 @@ namespace BarbershopApp
             }
 
             Console.Write($"Справді видалити запис №{id} ({clients[index]})? (так/ні): ");
-            string confirm = Console.ReadLine();
+            string confirm = Normalize(Console.ReadLine()).ToLower();
 
-            if (confirm == null || confirm.Trim().ToLower() != "так")
+            if (confirm != "так")
             {
                 Console.WriteLine("Видалення скасовано.");
                 return;
@@ -924,8 +963,8 @@ namespace BarbershopApp
                 return;
             }
 
-            string client = ReadText("Клієнт: ");
-            string master = ReadText("Майстер: ");
+            string client = ReadName("Клієнт: ", 2, 60);
+            string master = ReadName("Майстер: ", 2, 60);
             int serviceId = ReadActiveServiceId(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
             DateTime date = ReadDateTime("Дата й час (дд.мм.рррр гг:хх): ");
             int duration = ReadInt("Тривалість у хвилинах (10-180): ", 10, 180);
@@ -966,7 +1005,7 @@ namespace BarbershopApp
                 {
                     "Чоловіча стрижка",
                     "Стрижка бороди",
-                    "Комплекс стрижка+борода",
+                    "Комплекс стрижка і борода",
                     "Королівське гоління",
                     "Дитяча стрижка"
                 };
@@ -1041,7 +1080,8 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write(prompt);
-                if (int.TryParse(Console.ReadLine(), out result) && result >= min && result <= max)
+                string input = Normalize(Console.ReadLine());
+                if (int.TryParse(input, out result) && result >= min && result <= max)
                     return result;
 
                 Console.WriteLine($"Помилка: введіть ціле число від {min} до {max}.");
@@ -1054,24 +1094,40 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write(prompt);
-                if (double.TryParse(Console.ReadLine(), out result) && result >= min && result <= max)
+                string input = Normalize(Console.ReadLine());
+                if (double.TryParse(input, out result) && result >= min && result <= max)
                     return result;
 
                 Console.WriteLine($"Помилка: введіть число від {min} до {max}.");
             }
         }
 
-        static string ReadText(string prompt)
+        static string ReadName(string prompt, int minLength, int maxLength)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
+                string value = Normalize(Console.ReadLine());
 
-                if (input != null && input.Trim().Length >= 2)
-                    return input.Trim();
+                if (value.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: потрібно щонайменше {minLength} символи.");
+                    continue;
+                }
 
-                Console.WriteLine("Помилка: введіть текст (не менше 2 символів).");
+                if (value.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: не більше {maxLength} символів.");
+                    continue;
+                }
+
+                if (!LooksLikeName(value))
+                {
+                    Console.WriteLine("Помилка: дозволені лише літери, пробіли, дефіс і апостроф (не менше 2 літер).");
+                    continue;
+                }
+
+                return value;
             }
         }
 
@@ -1080,7 +1136,7 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
+                string input = Normalize(Console.ReadLine());
 
                 if (DateTime.TryParseExact(input, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
                     return result;
@@ -1094,22 +1150,18 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
+                string text = Normalize(Console.ReadLine()).ToLower();
 
-                if (input != null)
-                {
-                    string text = input.Trim().ToLower();
-                    if (text == "так")
-                        return true;
-                    if (text == "ні")
-                        return false;
-                }
+                if (text == "так")
+                    return true;
+                if (text == "ні")
+                    return false;
 
                 Console.WriteLine("Помилка: введіть 'так' або 'ні'.");
             }
         }
 
-        static string ReadTextOrKeep(string label, string current)
+        static string ReadNameOrKeep(string label, string current, int minLength, int maxLength)
         {
             while (true)
             {
@@ -1119,10 +1171,27 @@ namespace BarbershopApp
                 if (string.IsNullOrWhiteSpace(input))
                     return current;
 
-                if (input.Trim().Length >= 2)
-                    return input.Trim();
+                string value = Normalize(input);
 
-                Console.WriteLine("Помилка: введіть текст (не менше 2 символів) або натисніть Enter.");
+                if (value.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: потрібно щонайменше {minLength} символи або натисніть Enter.");
+                    continue;
+                }
+
+                if (value.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: не більше {maxLength} символів або натисніть Enter.");
+                    continue;
+                }
+
+                if (!LooksLikeName(value))
+                {
+                    Console.WriteLine("Помилка: дозволені лише літери, пробіли, дефіс і апостроф (не менше 2 літер).");
+                    continue;
+                }
+
+                return value;
             }
         }
 
@@ -1131,9 +1200,9 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write($"{label} [{current}]: ");
-                string input = Console.ReadLine();
+                string input = Normalize(Console.ReadLine());
 
-                if (string.IsNullOrWhiteSpace(input))
+                if (input.Length == 0)
                     return current;
 
                 if (int.TryParse(input, out int result) && result >= min && result <= max)
@@ -1148,9 +1217,9 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write($"{label} [{current:F2}]: ");
-                string input = Console.ReadLine();
+                string input = Normalize(Console.ReadLine());
 
-                if (string.IsNullOrWhiteSpace(input))
+                if (input.Length == 0)
                     return current;
 
                 if (double.TryParse(input, out double result) && result >= min && result <= max)
@@ -1166,12 +1235,12 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write($"{label} [{currentText}]: ");
-                string input = Console.ReadLine();
+                string input = Normalize(Console.ReadLine());
 
-                if (string.IsNullOrWhiteSpace(input))
+                if (input.Length == 0)
                     return current;
 
-                if (DateTime.TryParseExact(input.Trim(), "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+                if (DateTime.TryParseExact(input, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
                     return result;
 
                 Console.WriteLine("Помилка: введіть дату й час у форматі дд.мм.рррр гг:хх або натисніть Enter.");
@@ -1184,12 +1253,12 @@ namespace BarbershopApp
             while (true)
             {
                 Console.Write($"{label} [{currentText}]: ");
-                string input = Console.ReadLine();
+                string input = Normalize(Console.ReadLine());
 
-                if (string.IsNullOrWhiteSpace(input))
+                if (input.Length == 0)
                     return current;
 
-                string text = input.Trim().ToLower();
+                string text = input.ToLower();
                 if (text == "так")
                     return true;
                 if (text == "ні")
