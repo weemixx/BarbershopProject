@@ -160,6 +160,20 @@ namespace BarbershopApp
             return letterCount >= 2;
         }
 
+        static string Fit(string value, int width)
+        {
+            if (value == null)
+                value = "";
+
+            if (value.Length <= width)
+                return value.PadRight(width);
+
+            if (width <= 1)
+                return value.Substring(0, width);
+
+            return value.Substring(0, width - 1) + "…";
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("=== Барбершоп ===");
@@ -338,7 +352,7 @@ namespace BarbershopApp
             for (int i = 0; i < serviceCatCount; i++)
             {
                 string status = serviceCatActive[i] ? "активна" : "вимкнена";
-                Console.WriteLine($"{serviceCatIds[i],4} | {serviceCatNames[i],-26} | {status,-10}");
+                Console.WriteLine($"{serviceCatIds[i],4} | {Fit(serviceCatNames[i], 26)} | {status,-10}");
             }
 
             Console.WriteLine(new string('-', 46));
@@ -505,7 +519,7 @@ namespace BarbershopApp
             for (int i = 0; i < rows; i++)
             {
                 double rowTotal = 0;
-                Console.Write($"{serviceCatNames[i],-24} |");
+                Console.Write($"{Fit(serviceCatNames[i], 24)} |");
 
                 for (int j = 0; j < cols; j++)
                 {
@@ -564,7 +578,7 @@ namespace BarbershopApp
             string serviceName = GetServiceName(serviceId, serviceCatIds, serviceCatNames, serviceCatCount);
 
             Console.WriteLine(
-                $"{id,3} | {client,-18} | {master,-12} | {serviceName,-24} | {dateText,-16} | {duration,4} | {price,8:F2} | {doneText,8}");
+                $"{id,3} | {Fit(client, 18)} | {Fit(master, 12)} | {Fit(serviceName, 24)} | {dateText,-16} | {duration,4} | {price,8:F2} | {doneText,8}");
         }
 
         static void ShowRecords(
@@ -941,7 +955,7 @@ namespace BarbershopApp
             Console.WriteLine("\nЗавантаженість майстрів:");
             for (int i = 0; i < uniqueMasterCount; i++)
             {
-                Console.WriteLine($"- {uniqueMasters[i],-12}: {masterCounts[i]} запис(ів), {masterMinutes[i]} хв");
+                Console.WriteLine($"- {Fit(uniqueMasters[i], 12)}: {masterCounts[i]} запис(ів), {masterMinutes[i]} хв");
             }
         }
 
