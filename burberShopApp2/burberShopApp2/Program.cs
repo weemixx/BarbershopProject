@@ -174,6 +174,24 @@ namespace BarbershopApp
             return value.Substring(0, width - 1) + "…";
         }
 
+        static bool MatchesText(string text, string query, bool startsWithOnly)
+        {
+            if (startsWithOnly)
+            {
+                return text.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        static string AppendMatchField(string current, string fieldName)
+        {
+            if (current.Length == 0)
+                return fieldName;
+
+            return current + ", " + fieldName;
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("=== Барбершоп ===");
@@ -568,6 +586,13 @@ namespace BarbershopApp
             Console.WriteLine(new string('-', 114));
         }
 
+        static void PrintSearchTableHeader()
+        {
+            Console.WriteLine(
+                $"{"№",3} | {"Клієнт",-18} | {"Майстер",-12} | {"Послуга",-24} | {"Дата й час",-16} | {"Хв",4} | {"Ціна",8} | {"Виконано",8} | {"Збіг у полі",-24}");
+            Console.WriteLine(new string('-', 141));
+        }
+
         static void PrintRecordRow(
             int id, string client, string master, int serviceId,
             DateTime date, int duration, double price, bool done,
@@ -579,6 +604,20 @@ namespace BarbershopApp
 
             Console.WriteLine(
                 $"{id,3} | {Fit(client, 18)} | {Fit(master, 12)} | {Fit(serviceName, 24)} | {dateText,-16} | {duration,4} | {price,8:F2} | {doneText,8}");
+        }
+
+        static void PrintSearchRecordRow(
+            int id, string client, string master, int serviceId,
+            DateTime date, int duration, double price, bool done,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount,
+            string matchedFields)
+        {
+            string doneText = done ? "так" : "ні";
+            string dateText = date.ToString("dd.MM.yyyy HH:mm");
+            string serviceName = GetServiceName(serviceId, serviceCatIds, serviceCatNames, serviceCatCount);
+
+            Console.WriteLine(
+                $"{id,3} | {Fit(client, 18)} | {Fit(master, 12)} | {Fit(serviceName, 24)} | {dateText,-16} | {duration,4} | {price,8:F2} | {doneText,8} | {Fit(matchedFields, 24)}");
         }
 
         static void ShowRecords(
@@ -632,7 +671,7 @@ namespace BarbershopApp
             }
 
             Console.WriteLine("Пошук записів:");
-            Console.WriteLine("1 - За частиною імені клієнта");
+            Console.WriteLine("1 - За текстом (клієнт, майстер, послуга)");
             Console.WriteLine("2 - За діапазоном ціни");
             Console.Write("Ваш вибір: ");
 
@@ -642,7 +681,7 @@ namespace BarbershopApp
             switch (choice)
             {
                 case "1":
-                    SearchByClient(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
+                    SearchByTextAllFields(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
                     break;
 
                 case "2":
@@ -655,13 +694,35 @@ namespace BarbershopApp
             }
         }
 
-        static void SearchByClient(
+        static void SearchByTextAllFields(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
             int count,
             int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
         {
-            Console.Write("Введіть частину імені клієнта: ");
+            Console.WriteLine("Режим текстового пошуку:");
+            Console.WriteLine("1 - Шукати будь-де в рядку");
+            Console.WriteLine("2 - Шукати тільки з початку значення");
+            Console.Write("Ваш вибір: ");
+
+            string modeChoice = Normalize(Console.ReadLine());
+            bool startsWithOnly;
+
+            if (modeChoice == "1")
+            {
+                startsWithOnly = false;
+            }
+            else if (modeChoice == "2")
+            {
+                startsWithOnly = true;
+            }
+            else
+            {
+                Console.WriteLine("Невідомий режим пошуку.");
+                return;
+            }
+
+            Console.Write("Введіть пошуковий запит: ");
             string query = Normalize(Console.ReadLine());
 
             if (query.Length == 0)
@@ -670,22 +731,42 @@ namespace BarbershopApp
                 return;
             }
 
-            Console.WriteLine();
+            string modeLabel = startsWithOnly ? "тільки з початку значення" : "будь-де в рядку";
+            Console.WriteLine($"\nРезультати пошуку за запитом «{query}» (режим: {modeLabel}):");
 
             int found = 0;
 
             for (int i = 0; i < count; i++)
             {
-                if (clients[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                string serviceName = GetServiceName(serviceIds[i], serviceCatIds, serviceCatNames, serviceCatCount);
+                string matchedFields = "";
+
+                if (MatchesText(clients[i], query, startsWithOnly))
+                {
+                    matchedFields = AppendMatchField(matchedFields, "Клієнт");
+                }
+
+                if (MatchesText(masters[i], query, startsWithOnly))
+                {
+                    matchedFields = AppendMatchField(matchedFields, "Майстер");
+                }
+
+                if (MatchesText(serviceName, query, startsWithOnly))
+                {
+                    matchedFields = AppendMatchField(matchedFields, "Послуга");
+                }
+
+                if (matchedFields.Length > 0)
                 {
                     if (found == 0)
                     {
-                        PrintTableHeader();
+                        PrintSearchTableHeader();
                     }
 
-                    PrintRecordRow(
+                    PrintSearchRecordRow(
                         ids[i], clients[i], masters[i], serviceIds[i], dates[i], durations[i], prices[i], isDone[i],
-                        serviceCatIds, serviceCatNames, serviceCatCount);
+                        serviceCatIds, serviceCatNames, serviceCatCount,
+                        matchedFields);
                     found++;
                 }
             }
@@ -696,7 +777,7 @@ namespace BarbershopApp
             }
             else
             {
-                Console.WriteLine(new string('-', 114));
+                Console.WriteLine(new string('-', 141));
                 Console.WriteLine($"Знайдено записів: {found}.");
             }
         }
