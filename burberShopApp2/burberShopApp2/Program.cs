@@ -13,6 +13,7 @@ namespace BarbershopApp
 
             const int Capacity = 100;
             const int ServiceCatCapacity = 20;
+            const int UserCapacity = 50;
 
             int[] ids = new int[Capacity];
             string[] clients = new string[Capacity];
@@ -32,6 +33,20 @@ namespace BarbershopApp
 
             int serviceCatCount = 0;
             int nextServiceCatId = 1;
+
+            int[] userIds = new int[UserCapacity];
+            string[] userLogins = new string[UserCapacity];
+            int[] userHashes = new int[UserCapacity];
+            string[] userFullNames = new string[UserCapacity];
+            string[] userRoles = new string[UserCapacity];
+            bool[] userActive = new bool[UserCapacity];
+
+            int userCount = 0;
+            int nextUserId = 1;
+
+            EnsureDefaultAdmin(
+                userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
+                ref userCount, ref nextUserId, UserCapacity);
 
             bool running = true;
 
@@ -197,11 +212,78 @@ namespace BarbershopApp
             return current + ", " + fieldName;
         }
 
+        static int PasswordHash(string password)
+        {
+            unchecked
+            {
+                int hash = 7;
+                for (int i = 0; i < password.Length; i++)
+                {
+                    hash = hash * 31 + (int)password[i];
+                }
+
+                return hash;
+            }
+        }
+
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");
+                    }
+                    continue;
+                }
+
+                if (!char.IsControl(key.KeyChar))
+                {
+                    password += key.KeyChar;
+                    Console.Write("*");
+                }
+            }
+        }
+
+        static void EnsureDefaultAdmin(
+            int[] userIds, string[] userLogins, int[] userHashes,
+            string[] userFullNames, string[] userRoles, bool[] userActive,
+            ref int userCount, ref int nextUserId, int userCapacity)
+        {
+            if (userCount == 0 && userCapacity > 0)
+            {
+                userIds[0] = nextUserId;
+                userLogins[0] = "admin";
+                userHashes[0] = PasswordHash("admin123");
+                userFullNames[0] = "Адміністратор системи";
+                userRoles[0] = "адміністратор";
+                userActive[0] = true;
+
+                userCount = 1;
+                nextUserId++;
+            }
+        }
+
         static void ExploreEncoding()
         {
             Console.WriteLine("=== Дослід кодів символів (ASCII, Unicode, UTF-8) ===");
             Console.WriteLine("1 - Дослідити введений рядок");
             Console.WriteLine("2 - Демонстраційний набір (латиниця, кирилиця, цифра, пробіл, емодзі)");
+            Console.WriteLine("3 - Перевірити відбитки паролів (PasswordHash та ReadPassword)");
             Console.Write("Ваш вибір: ");
 
             string choice = Normalize(Console.ReadLine());
@@ -246,10 +328,41 @@ namespace BarbershopApp
                     Console.WriteLine($"{samples[i],-12} | {symbolCount,5} | {samples[i].Length,6} | {byteCount,10} | {notes[i]}");
                 }
             }
+            else if (choice == "3")
+            {
+                TestPasswordHashes();
+            }
             else
             {
                 Console.WriteLine("Невідомий варіант досліду.");
             }
+        }
+
+        static void TestPasswordHashes()
+        {
+            Console.WriteLine("=== Демонстрація відбитків чотирьох паролів ===");
+
+            string[] testPasswords = { "barber19", "client2026", "91rebrab", "barber19" };
+            string[] descriptions =
+            {
+                "правильний пароль (1-й раз)",
+                "інший пароль",
+                "ті самі символи в іншому порядку",
+                "правильний пароль (2-й раз)"
+            };
+
+            Console.WriteLine($"{"Пароль",-14} | {"Відбиток (PasswordHash)",23} | {"Пояснення"}");
+            Console.WriteLine(new string('-', 76));
+
+            for (int i = 0; i < testPasswords.Length; i++)
+            {
+                int hash = PasswordHash(testPasswords[i]);
+                Console.WriteLine($"{testPasswords[i],-14} | {hash,23} | {descriptions[i]}");
+            }
+
+            Console.WriteLine("\nПеревірка прихованого введення:");
+            string entered = ReadPassword("Введіть тестовий пароль: ");
+            Console.WriteLine($"Довжина введеного пароля: {entered.Length}, відбиток: {PasswordHash(entered)}");
         }
 
         static int CountUnicodeSymbols(string text)
@@ -339,9 +452,8 @@ namespace BarbershopApp
         static void ShowAbout()
         {
             Console.WriteLine("Тема проєкту: Барбершоп (варіант 19)");
-            Console.WriteLine("Головна сутність: Запис");
-            Console.WriteLine("Довідник: Послуга");
-            Console.WriteLine("Перелік полів запису:");
+            Console.WriteLine("Сутності: Користувач, Запис, Послуга (довідник)");
+            Console.WriteLine("\nПоля сутності «Запис»:");
             Console.WriteLine("- номер запису (int)");
             Console.WriteLine("- клієнт (string)");
             Console.WriteLine("- майстер (string)");
@@ -350,6 +462,13 @@ namespace BarbershopApp
             Console.WriteLine("- тривалість у хвилинах (int)");
             Console.WriteLine("- ціна (double)");
             Console.WriteLine("- чи виконано (bool)");
+            Console.WriteLine("\nПоля сутності «Користувач»:");
+            Console.WriteLine("- код (int)");
+            Console.WriteLine("- логін (string)");
+            Console.WriteLine("- відбиток пароля (int)");
+            Console.WriteLine("- прізвище та ім'я (string)");
+            Console.WriteLine("- роль (string)");
+            Console.WriteLine("- чи активний (bool)");
         }
 
         static string GetServiceName(int id, int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
