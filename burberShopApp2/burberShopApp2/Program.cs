@@ -48,88 +48,109 @@ namespace BarbershopApp
                 userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
                 ref userCount, ref nextUserId, UserCapacity);
 
-            bool running = true;
+            bool appRunning = true;
 
-            while (running)
+            while (appRunning)
             {
-                ShowMenu();
+                int currentUserIndex = Authenticate(
+                    userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
+                    ref userCount, ref nextUserId, UserCapacity);
 
-                string choice = Normalize(Console.ReadLine());
-                Console.WriteLine();
-
-                switch (choice)
+                if (currentUserIndex == -1)
                 {
-                    case "1":
-                        ShowRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
-                        Pause();
-                        break;
+                    break;
+                }
 
-                    case "2":
-                        AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
-                        Pause();
-                        break;
+                bool sessionActive = true;
 
-                    case "3":
-                        SearchRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
-                        Pause();
-                        break;
+                while (sessionActive)
+                {
+                    ShowMenu(userLogins[currentUserIndex], userRoles[currentUserIndex]);
 
-                    case "4":
-                        EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
-                        Pause();
-                        break;
+                    string choice = Normalize(Console.ReadLine());
+                    Console.WriteLine();
 
-                    case "5":
-                        DeleteRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count);
-                        Pause();
-                        break;
+                    switch (choice)
+                    {
+                        case "1":
+                            ShowRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
+                            Pause();
+                            break;
 
-                    case "6":
-                        ShowPivotTable(serviceIds, dates, prices, count, serviceCatIds, serviceCatNames, serviceCatCount);
-                        Pause();
-                        break;
+                        case "2":
+                            AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                            Pause();
+                            break;
 
-                    case "7":
-                    case "8":
-                    case "9":
-                        Console.WriteLine("Поки не зроблено.");
-                        Pause();
-                        break;
+                        case "3":
+                            SearchRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatCount);
+                            Pause();
+                            break;
 
-                    case "10":
-                        FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
-                        Pause();
-                        break;
+                        case "4":
+                            EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                            Pause();
+                            break;
 
-                    case "11":
-                        ShowAbout();
-                        Pause();
-                        break;
+                        case "5":
+                            DeleteRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count);
+                            Pause();
+                            break;
 
-                    case "12":
-                        ShowSummary(ids, masters, dates, durations, prices, isDone, count);
-                        Pause();
-                        break;
+                        case "6":
+                            ShowPivotTable(serviceIds, dates, prices, count, serviceCatIds, serviceCatNames, serviceCatCount);
+                            Pause();
+                            break;
 
-                    case "13":
-                        ManageServices(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
-                        Pause();
-                        break;
+                        case "7":
+                        case "8":
+                        case "9":
+                            Console.WriteLine("Поки не зроблено.");
+                            Pause();
+                            break;
 
-                    case "14":
-                        ExploreEncoding();
-                        Pause();
-                        break;
+                        case "10":
+                            FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+                            Pause();
+                            break;
 
-                    case "0":
-                        running = false;
-                        Console.WriteLine("До побачення!");
-                        break;
+                        case "11":
+                            ShowAbout();
+                            Pause();
+                            break;
 
-                    default:
-                        Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
-                        Pause();
-                        break;
+                        case "12":
+                            ShowSummary(ids, masters, dates, durations, prices, isDone, count);
+                            Pause();
+                            break;
+
+                        case "13":
+                            ManageServices(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+                            Pause();
+                            break;
+
+                        case "14":
+                            ExploreEncoding();
+                            Pause();
+                            break;
+
+                        case "15":
+                            sessionActive = false;
+                            Console.WriteLine("Ви вийшли з облікового запису.");
+                            Pause();
+                            break;
+
+                        case "0":
+                            sessionActive = false;
+                            appRunning = false;
+                            Console.WriteLine("До побачення!");
+                            break;
+
+                        default:
+                            Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
+                            Pause();
+                            break;
+                    }
                 }
             }
         }
@@ -259,6 +280,44 @@ namespace BarbershopApp
             }
         }
 
+        static string ReadNewLogin(string prompt, int minLength, int maxLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+
+                if (input == null)
+                    input = "";
+
+                input = input.Trim();
+
+                if (input.Length < minLength || input.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: логін має містити від {minLength} до {maxLength} символів.");
+                    continue;
+                }
+
+                bool hasWhitespace = false;
+                for (int i = 0; i < input.Length; i++)
+                {
+                    if (char.IsWhiteSpace(input[i]))
+                    {
+                        hasWhitespace = true;
+                        break;
+                    }
+                }
+
+                if (hasWhitespace)
+                {
+                    Console.WriteLine("Помилка: логін не може містити пробіли.");
+                    continue;
+                }
+
+                return input;
+            }
+        }
+
         static void EnsureDefaultAdmin(
             int[] userIds, string[] userLogins, int[] userHashes,
             string[] userFullNames, string[] userRoles, bool[] userActive,
@@ -276,6 +335,132 @@ namespace BarbershopApp
                 userCount = 1;
                 nextUserId++;
             }
+        }
+
+        static int Authenticate(
+            int[] userIds, string[] userLogins, int[] userHashes,
+            string[] userFullNames, string[] userRoles, bool[] userActive,
+            ref int userCount, ref int nextUserId, int userCapacity)
+        {
+            while (true)
+            {
+                Console.WriteLine("=== Барбершоп: вхід у систему ===");
+                Console.WriteLine("1 - Увійти");
+                Console.WriteLine("2 - Зареєструватися");
+                Console.WriteLine("0 - Вихід із програми");
+                Console.Write("Ваш вибір: ");
+
+                string choice = Normalize(Console.ReadLine());
+                Console.WriteLine();
+
+                switch (choice)
+                {
+                    case "1":
+                        int userIndex = LoginUser(userLogins, userHashes, userFullNames, userRoles, userActive, userCount);
+                        if (userIndex != -1)
+                        {
+                            Pause();
+                            return userIndex;
+                        }
+                        Pause();
+                        break;
+
+                    case "2":
+                        RegisterUser(
+                            userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
+                            ref userCount, ref nextUserId, userCapacity);
+                        Pause();
+                        break;
+
+                    case "0":
+                        Console.WriteLine("До побачення!");
+                        return -1;
+
+                    default:
+                        Console.WriteLine("Немає такого пункту. Оберіть 1, 2 або 0.");
+                        Pause();
+                        break;
+                }
+            }
+        }
+
+        static bool RegisterUser(
+            int[] userIds, string[] userLogins, int[] userHashes,
+            string[] userFullNames, string[] userRoles, bool[] userActive,
+            ref int userCount, ref int nextUserId, int userCapacity)
+        {
+            Console.WriteLine("=== Реєстрація нового користувача ===");
+
+            if (userCount == userCapacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+
+            string login = ReadNewLogin("Логін (3-20 символів, без пробілів): ", 3, 20);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(userLogins[i], login, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Такий логін уже зайнятий.");
+                    return false;
+                }
+            }
+
+            string password = ReadPassword("Пароль (щонайменше 4 символи): ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий (потрібно щонайменше 4 символи).");
+                return false;
+            }
+
+            string fullName = ReadName("Прізвище та ім'я: ", 2, 40);
+
+            userIds[userCount] = nextUserId;
+            userLogins[userCount] = login;
+            userHashes[userCount] = PasswordHash(password);
+            userFullNames[userCount] = fullName;
+            userRoles[userCount] = "користувач";
+            userActive[userCount] = true;
+
+            userCount++;
+            nextUserId++;
+
+            Console.WriteLine($"Користувача {login} створено (роль: користувач). Тепер ви можете увійти.");
+            return true;
+        }
+
+        static int LoginUser(
+            string[] userLogins, int[] userHashes, string[] userFullNames,
+            string[] userRoles, bool[] userActive, int userCount)
+        {
+            Console.WriteLine("=== Вхід у систему ===");
+            Console.Write("Логін: ");
+            string login = Normalize(Console.ReadLine());
+            string password = ReadPassword("Пароль: ");
+
+            if (login.Length == 0 || password.Length == 0)
+            {
+                Console.WriteLine("Неправильний логін або пароль.");
+                return -1;
+            }
+
+            int hash = PasswordHash(password);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(userLogins[i], login, StringComparison.OrdinalIgnoreCase)
+                    && userHashes[i] == hash
+                    && userActive[i])
+                {
+                    Console.WriteLine($"Вхід успішний! Вітаємо, {userFullNames[i]} ({userRoles[i]}).");
+                    return i;
+                }
+            }
+
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
         }
 
         static void ExploreEncoding()
@@ -428,9 +613,10 @@ namespace BarbershopApp
             Console.WriteLine($"Загальний розмір у UTF-8: {totalBytes} байт(ів)");
         }
 
-        static void ShowMenu()
+        static void ShowMenu(string currentLogin, string currentRole)
         {
             Console.WriteLine("=== Барбершоп ===");
+            Console.WriteLine($"Користувач: {currentLogin} ({currentRole})");
             Console.WriteLine("1  - Показати всі записи");
             Console.WriteLine("2  - Додати запис");
             Console.WriteLine("3  - Знайти запис");
@@ -445,7 +631,8 @@ namespace BarbershopApp
             Console.WriteLine("12 - Підсумки");
             Console.WriteLine("13 - Довідник послуг");
             Console.WriteLine("14 - Дослід кодів символів (UTF-8)");
-            Console.WriteLine("0  - Вихід");
+            Console.WriteLine("15 - Вийти з облікового запису");
+            Console.WriteLine("0  - Вихід із програми");
             Console.Write("Ваш вибір: ");
         }
 
