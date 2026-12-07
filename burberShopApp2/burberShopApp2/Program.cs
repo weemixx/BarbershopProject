@@ -61,11 +61,12 @@ namespace BarbershopApp
                     break;
                 }
 
+                string currentRole = userRoles[currentUserIndex];
                 bool sessionActive = true;
 
                 while (sessionActive)
                 {
-                    ShowMenu(userLogins[currentUserIndex], userRoles[currentUserIndex]);
+                    ShowMenu(userLogins[currentUserIndex], currentRole);
 
                     string choice = Normalize(Console.ReadLine());
                     Console.WriteLine();
@@ -78,7 +79,7 @@ namespace BarbershopApp
                             break;
 
                         case "2":
-                            AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                            AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole);
                             Pause();
                             break;
 
@@ -88,12 +89,12 @@ namespace BarbershopApp
                             break;
 
                         case "4":
-                            EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                            EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole);
                             Pause();
                             break;
 
                         case "5":
-                            DeleteRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count);
+                            DeleteRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, currentRole);
                             Pause();
                             break;
 
@@ -103,14 +104,22 @@ namespace BarbershopApp
                             break;
 
                         case "7":
+                            HandleNotImplementedAdminAction(currentRole, "збереження у файл");
+                            Pause();
+                            break;
+
                         case "8":
+                            HandleNotImplementedAdminAction(currentRole, "завантаження з файлу");
+                            Pause();
+                            break;
+
                         case "9":
-                            Console.WriteLine("Поки не зроблено.");
+                            HandleNotImplementedAdminAction(currentRole, "експорт у CSV");
                             Pause();
                             break;
 
                         case "10":
-                            FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+                            FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity, currentRole);
                             Pause();
                             break;
 
@@ -125,7 +134,7 @@ namespace BarbershopApp
                             break;
 
                         case "13":
-                            ManageServices(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+                            ManageServices(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity, currentRole);
                             Pause();
                             break;
 
@@ -135,6 +144,11 @@ namespace BarbershopApp
                             break;
 
                         case "15":
+                            ChangePassword(currentUserIndex, userLogins, userHashes, userCount);
+                            Pause();
+                            break;
+
+                        case "16":
                             sessionActive = false;
                             Console.WriteLine("Ви вийшли з облікового запису.");
                             Pause();
@@ -231,6 +245,32 @@ namespace BarbershopApp
                 return fieldName;
 
             return current + ", " + fieldName;
+        }
+
+        static bool IsAdmin(string role)
+        {
+            return string.Equals(role, "адміністратор", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool RequireAdmin(string role, string actionName)
+        {
+            if (IsAdmin(role))
+            {
+                return true;
+            }
+
+            Console.WriteLine($"Доступ заборонено: дія «{actionName}» доступна лише адміністратору.");
+            return false;
+        }
+
+        static void HandleNotImplementedAdminAction(string currentRole, string actionName)
+        {
+            if (!RequireAdmin(currentRole, actionName))
+            {
+                return;
+            }
+
+            Console.WriteLine("Поки не зроблено.");
         }
 
         static int PasswordHash(string password)
@@ -463,6 +503,41 @@ namespace BarbershopApp
             return -1;
         }
 
+        static void ChangePassword(int currentUserIndex, string[] userLogins, int[] userHashes, int userCount)
+        {
+            if (currentUserIndex < 0 || currentUserIndex >= userCount)
+            {
+                Console.WriteLine("Помилка: користувача не авторизовано.");
+                return;
+            }
+
+            Console.WriteLine($"=== Зміна пароля ({userLogins[currentUserIndex]}) ===");
+            string currentPassword = ReadPassword("Поточний пароль: ");
+
+            if (PasswordHash(currentPassword) != userHashes[currentUserIndex])
+            {
+                Console.WriteLine("Помилка: неправильний поточний пароль.");
+                return;
+            }
+
+            string newPassword = ReadPassword("Новий пароль (щонайменше 4 символи): ");
+            if (newPassword.Length < 4)
+            {
+                Console.WriteLine("Помилка: новий пароль закороткий (потрібно щонайменше 4 символи).");
+                return;
+            }
+
+            string confirmPassword = ReadPassword("Повторіть новий пароль: ");
+            if (newPassword != confirmPassword)
+            {
+                Console.WriteLine("Помилка: нові паролі не збігаються. Пароль не змінено.");
+                return;
+            }
+
+            userHashes[currentUserIndex] = PasswordHash(newPassword);
+            Console.WriteLine("Пароль успішно змінено.");
+        }
+
         static void ExploreEncoding()
         {
             Console.WriteLine("=== Дослід кодів символів (ASCII, Unicode, UTF-8) ===");
@@ -615,23 +690,34 @@ namespace BarbershopApp
 
         static void ShowMenu(string currentLogin, string currentRole)
         {
+            bool admin = IsAdmin(currentRole);
+
             Console.WriteLine("=== Барбершоп ===");
             Console.WriteLine($"Користувач: {currentLogin} ({currentRole})");
             Console.WriteLine("1  - Показати всі записи");
-            Console.WriteLine("2  - Додати запис");
+            if (admin)
+                Console.WriteLine("2  - Додати запис");
             Console.WriteLine("3  - Знайти запис");
-            Console.WriteLine("4  - Змінити запис");
-            Console.WriteLine("5  - Видалити запис");
+            if (admin)
+            {
+                Console.WriteLine("4  - Змінити запис");
+                Console.WriteLine("5  - Видалити запис");
+            }
             Console.WriteLine("6  - Зведена таблиця");
-            Console.WriteLine("7  - Зберегти у файл");
-            Console.WriteLine("8  - Завантажити з файлу");
-            Console.WriteLine("9  - Експорт у CSV");
-            Console.WriteLine("10 - Заповнити тестовими даними");
+            if (admin)
+            {
+                Console.WriteLine("7  - Зберегти у файл");
+                Console.WriteLine("8  - Завантажити з файлу");
+                Console.WriteLine("9  - Експорт у CSV");
+                Console.WriteLine("10 - Заповнити тестовими даними");
+            }
             Console.WriteLine("11 - Про програму");
             Console.WriteLine("12 - Підсумки");
-            Console.WriteLine("13 - Довідник послуг");
+            if (admin)
+                Console.WriteLine("13 - Довідник послуг");
             Console.WriteLine("14 - Дослід кодів символів (UTF-8)");
-            Console.WriteLine("15 - Вийти з облікового запису");
+            Console.WriteLine("15 - Змінити пароль");
+            Console.WriteLine("16 - Вийти з облікового запису");
             Console.WriteLine("0  - Вихід із програми");
             Console.Write("Ваш вибір: ");
         }
@@ -753,8 +839,12 @@ namespace BarbershopApp
 
         static void ManageServices(
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
-            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity)
+            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "керування довідником послуг"))
+                return;
+
             Console.WriteLine("=== Довідник послуг ===");
             Console.WriteLine("1 - Показати всі послуги");
             Console.WriteLine("2 - Додати послугу");
@@ -771,11 +861,11 @@ namespace BarbershopApp
                     break;
 
                 case "2":
-                    AddServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, serviceCatCapacity);
+                    AddServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, serviceCatCapacity, currentRole);
                     break;
 
                 case "3":
-                    DeactivateServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                    DeactivateServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole);
                     break;
 
                 default:
@@ -809,8 +899,12 @@ namespace BarbershopApp
 
         static void AddServiceCategory(
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
-            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity)
+            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "додавання послуги"))
+                return;
+
             if (serviceCatCount == serviceCatCapacity)
             {
                 Console.WriteLine("Довідник послуг заповнений.");
@@ -840,8 +934,11 @@ namespace BarbershopApp
 
         static void DeactivateServiceCategory(
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
-            int serviceCatCount)
+            int serviceCatCount, string currentRole)
         {
+            if (!RequireAdmin(currentRole, "вимкнення послуги"))
+                return;
+
             if (serviceCatCount == 0)
             {
                 Console.WriteLine("Довідник послуг порожній.");
@@ -1262,8 +1359,12 @@ namespace BarbershopApp
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
             int count,
-            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount)
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "зміна запису"))
+                return;
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє. Немає записів для зміни.");
@@ -1308,8 +1409,11 @@ namespace BarbershopApp
         static void DeleteRecord(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            ref int count)
+            ref int count, string currentRole)
         {
+            if (!RequireAdmin(currentRole, "видалення запису"))
+                return;
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє. Немає записів для видалення.");
@@ -1473,8 +1577,12 @@ namespace BarbershopApp
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
             ref int count, ref int nextId, int capacity,
-            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount)
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "додавання запису"))
+                return;
+
             if (count == capacity)
             {
                 Console.WriteLine("Сховище заповнене. Додати новий запис неможливо.");
@@ -1515,8 +1623,12 @@ namespace BarbershopApp
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
             ref int count, ref int nextId, int capacity,
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
-            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity)
+            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "заповнення тестовими даними"))
+                return;
+
             if (count + 6 > capacity)
             {
                 Console.WriteLine("Недостатньо місця у сховищі для тестових записів.");
