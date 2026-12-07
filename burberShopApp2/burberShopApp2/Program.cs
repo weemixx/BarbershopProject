@@ -101,6 +101,11 @@ namespace BarbershopApp
                         Pause();
                         break;
 
+                    case "14":
+                        ExploreEncoding();
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("До побачення!");
@@ -192,6 +197,124 @@ namespace BarbershopApp
             return current + ", " + fieldName;
         }
 
+        static void ExploreEncoding()
+        {
+            Console.WriteLine("=== Дослід кодів символів (ASCII, Unicode, UTF-8) ===");
+            Console.WriteLine("1 - Дослідити введений рядок");
+            Console.WriteLine("2 - Демонстраційний набір (латиниця, кирилиця, цифра, пробіл, емодзі)");
+            Console.Write("Ваш вибір: ");
+
+            string choice = Normalize(Console.ReadLine());
+            Console.WriteLine();
+
+            if (choice == "1")
+            {
+                Console.Write("Введіть рядок для аналізу: ");
+                string text = Console.ReadLine();
+
+                if (string.IsNullOrEmpty(text))
+                {
+                    Console.WriteLine("Помилка: рядок не може бути порожнім.");
+                    return;
+                }
+
+                Console.WriteLine();
+                PrintCharCodeTable(text);
+            }
+            else if (choice == "2")
+            {
+                string mixedSample = "AzЇя7 €💈😀";
+                Console.WriteLine($"Змішаний рядок: «{mixedSample}»");
+                PrintCharCodeTable(mixedSample);
+
+                Console.WriteLine("\n=== Порівняння трьох рядків по 6 символів ===");
+                string[] samples = { "Barber", "Привіт", "Hi 💈😀🔥" };
+                string[] notes =
+                {
+                    "лише латиниця (ASCII, по 1 байту)",
+                    "лише кирилиця (по 2 байти)",
+                    "3 ASCII (по 1) + 3 емодзі (по 4 байти)"
+                };
+
+                Console.WriteLine($"{"Рядок",-12} | {"Симв.",5} | {"Length",6} | {"UTF-8 байт",10} | {"Пояснення"}");
+                Console.WriteLine(new string('-', 82));
+
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    int symbolCount = CountUnicodeSymbols(samples[i]);
+                    int byteCount = Encoding.UTF8.GetByteCount(samples[i]);
+                    Console.WriteLine($"{samples[i],-12} | {symbolCount,5} | {samples[i].Length,6} | {byteCount,10} | {notes[i]}");
+                }
+            }
+            else
+            {
+                Console.WriteLine("Невідомий варіант досліду.");
+            }
+        }
+
+        static int CountUnicodeSymbols(string text)
+        {
+            int symbols = 0;
+            for (int i = 0; i < text.Length;)
+            {
+                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    i += 2;
+                }
+                else
+                {
+                    i += 1;
+                }
+
+                symbols++;
+            }
+
+            return symbols;
+        }
+
+        static void PrintCharCodeTable(string text)
+        {
+            Console.WriteLine($"{"Символ",-10} | {"Код (dec)",10} | {"Unicode",-10} | {"Байт у UTF-8",12}");
+            Console.WriteLine(new string('-', 52));
+
+            int symbolCount = 0;
+
+            for (int i = 0; i < text.Length;)
+            {
+                string symbol;
+                int code;
+                int step;
+
+                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    symbol = text.Substring(i, 2);
+                    code = char.ConvertToUtf32(text, i);
+                    step = 2;
+                }
+                else
+                {
+                    symbol = text[i].ToString();
+                    code = (int)text[i];
+                    step = 1;
+                }
+
+                int bytes = Encoding.UTF8.GetByteCount(symbol);
+                string displaySymbol = symbol == " " ? "[пробіл]" : symbol;
+                string unicodeHex = "U+" + code.ToString("X4");
+
+                Console.WriteLine($"{displaySymbol,-10} | {code,10} | {unicodeHex,-10} | {bytes,12}");
+
+                symbolCount++;
+                i += step;
+            }
+
+            int totalBytes = Encoding.UTF8.GetByteCount(text);
+            Console.WriteLine(new string('-', 52));
+            Console.WriteLine($"Кількість символів (Юнікод): {symbolCount}");
+            Console.WriteLine($"Довжина рядка (string.Length): {text.Length}");
+            Console.WriteLine($"Загальний розмір у UTF-8: {totalBytes} байт(ів)");
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("=== Барбершоп ===");
@@ -208,6 +331,7 @@ namespace BarbershopApp
             Console.WriteLine("11 - Про програму");
             Console.WriteLine("12 - Підсумки");
             Console.WriteLine("13 - Довідник послуг");
+            Console.WriteLine("14 - Дослід кодів символів (UTF-8)");
             Console.WriteLine("0  - Вихід");
             Console.Write("Ваш вибір: ");
         }
