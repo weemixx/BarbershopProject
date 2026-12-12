@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace BarbershopApp
@@ -43,6 +44,10 @@ namespace BarbershopApp
 
             int userCount = 0;
             int nextUserId = 1;
+
+            Console.WriteLine($"Папка файлів даних: {AppContext.BaseDirectory}");
+            LoadCategories(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+            Console.WriteLine();
 
             EnsureDefaultAdmin(
                 userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
@@ -104,12 +109,18 @@ namespace BarbershopApp
                             break;
 
                         case "7":
-                            HandleNotImplementedAdminAction(currentRole, "збереження у файл");
+                            if (RequireAdmin(currentRole, "збереження у файл"))
+                            {
+                                SaveCategories(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                            }
                             Pause();
                             break;
 
                         case "8":
-                            HandleNotImplementedAdminAction(currentRole, "завантаження з файлу");
+                            if (RequireAdmin(currentRole, "завантаження з файлу"))
+                            {
+                                LoadCategories(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+                            }
                             Pause();
                             break;
 
@@ -167,6 +178,130 @@ namespace BarbershopApp
                     }
                 }
             }
+        }
+
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static bool SaveCategories(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
+            int serviceCatCount)
+        {
+            string path = PathTo("categories.txt");
+            string[] lines = new string[serviceCatCount];
+
+            for (int i = 0; i < serviceCatCount; i++)
+            {
+                string safeName = serviceCatNames[i].Replace(";", ",");
+                lines[i] = serviceCatIds[i] + ";" + safeName + ";" + serviceCatActive[i];
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено послуг у довіднику: {serviceCatCount} ({path}).");
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти довідник послуг: {e.Message}");
+                return false;
+            }
+        }
+
+        static void LoadCategories(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
+            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity)
+        {
+            string path = PathTo("categories.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл довідника послуг (categories.txt) не знайдено, починаємо з порожнього довідника.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати довідник послуг: {e.Message}");
+                return;
+            }
+
+            serviceCatCount = 0;
+            nextServiceCatId = 1;
+            int skipped = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                    continue;
+
+                if (serviceCatCount == serviceCatCapacity)
+                {
+                    Console.WriteLine($"Увага: досягнуто ліміт довідника ({serviceCatCapacity}), решту рядків пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 3)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0], out int id) || id <= 0)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string name = Normalize(parts[1]);
+                if (name.Length < 2)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!bool.TryParse(parts[2], out bool active))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                bool duplicateId = false;
+                for (int j = 0; j < serviceCatCount; j++)
+                {
+                    if (serviceCatIds[j] == id)
+                    {
+                        duplicateId = true;
+                        break;
+                    }
+                }
+
+                if (duplicateId)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                serviceCatIds[serviceCatCount] = id;
+                serviceCatNames[serviceCatCount] = name;
+                serviceCatActive[serviceCatCount] = active;
+                serviceCatCount++;
+
+                if (id >= nextServiceCatId)
+                {
+                    nextServiceCatId = id + 1;
+                }
+            }
+
+            Console.WriteLine($"Завантажено послуг у довідник: {serviceCatCount}" + (skipped > 0 ? $" (пропущено битих рядків: {skipped})." : "."));
         }
 
         static void Pause()
