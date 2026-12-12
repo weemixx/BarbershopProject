@@ -46,13 +46,11 @@ namespace BarbershopApp
             int nextUserId = 1;
 
             Console.WriteLine($"Папка файлів даних: {AppContext.BaseDirectory}");
-            LoadCategories(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
-            LoadRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatCount);
+            LoadAllData(
+                serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity,
+                ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity,
+                userIds, userLogins, userHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, UserCapacity);
             Console.WriteLine();
-
-            EnsureDefaultAdmin(
-                userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
-                ref userCount, ref nextUserId, UserCapacity);
 
             bool appRunning = true;
 
@@ -112,8 +110,10 @@ namespace BarbershopApp
                         case "7":
                             if (RequireAdmin(currentRole, "збереження у файл"))
                             {
-                                SaveCategories(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
-                                SaveRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+                                SaveAllData(
+                                    serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount,
+                                    ids, clients, masters, serviceIds, dates, durations, prices, isDone, count,
+                                    userIds, userLogins, userHashes, userFullNames, userRoles, userActive, userCount);
                             }
                             Pause();
                             break;
@@ -121,8 +121,10 @@ namespace BarbershopApp
                         case "8":
                             if (RequireAdmin(currentRole, "завантаження з файлу"))
                             {
-                                LoadCategories(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
-                                LoadRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatCount);
+                                LoadAllData(
+                                    serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity,
+                                    ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity,
+                                    userIds, userLogins, userHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, UserCapacity);
                             }
                             Pause();
                             break;
@@ -186,6 +188,39 @@ namespace BarbershopApp
         static string PathTo(string name)
         {
             return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static bool SaveAllData(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount,
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone, int count,
+            int[] userIds, string[] userLogins, int[] userHashes,
+            string[] userFullNames, string[] userRoles, bool[] userActive, int userCount)
+        {
+            bool categoriesOk = SaveCategories(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+            bool recordsOk = SaveRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
+            bool usersOk = SaveUsers(userIds, userLogins, userHashes, userFullNames, userRoles, userActive, userCount);
+
+            return categoriesOk && recordsOk && usersOk;
+        }
+
+        static void LoadAllData(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
+            ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity,
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            ref int count, ref int nextId, int capacity,
+            int[] userIds, string[] userLogins, int[] userHashes,
+            string[] userFullNames, string[] userRoles, bool[] userActive,
+            ref int userCount, ref int nextUserId, int userCapacity)
+        {
+            LoadCategories(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, serviceCatCapacity);
+            LoadRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, capacity, serviceCatIds, serviceCatCount);
+            LoadUsers(userIds, userLogins, userHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, userCapacity);
+
+            EnsureDefaultAdmin(
+                userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
+                ref userCount, ref nextUserId, userCapacity);
         }
 
         static bool SaveCategories(
@@ -468,6 +503,155 @@ namespace BarbershopApp
             }
 
             Console.WriteLine($"Завантажено записів: {count}" + (skipped > 0 ? $" (пропущено битих рядків: {skipped})." : "."));
+        }
+
+        static bool SaveUsers(
+            int[] userIds, string[] userLogins, int[] userHashes,
+            string[] userFullNames, string[] userRoles, bool[] userActive,
+            int userCount)
+        {
+            string path = PathTo("users.txt");
+            string[] lines = new string[userCount];
+
+            for (int i = 0; i < userCount; i++)
+            {
+                string safeFullName = userFullNames[i].Replace(";", ",");
+                lines[i] = userIds[i] + ";"
+                    + userLogins[i] + ";"
+                    + userHashes[i] + ";"
+                    + safeFullName + ";"
+                    + userRoles[i] + ";"
+                    + userActive[i];
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено користувачів: {userCount} ({path}).");
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти користувачів: {e.Message}");
+                return false;
+            }
+        }
+
+        static void LoadUsers(
+            int[] userIds, string[] userLogins, int[] userHashes,
+            string[] userFullNames, string[] userRoles, bool[] userActive,
+            ref int userCount, ref int nextUserId, int userCapacity)
+        {
+            string path = PathTo("users.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл користувачів (users.txt) не знайдено, буде створено адміністратора за замовчуванням.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати файл користувачів: {e.Message}");
+                return;
+            }
+
+            userCount = 0;
+            nextUserId = 1;
+            int skipped = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                    continue;
+
+                if (userCount == userCapacity)
+                {
+                    Console.WriteLine($"Увага: досягнуто ліміт користувачів ({userCapacity}), решту рядків пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 6)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0], out int id) || id <= 0)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string login = parts[1].Trim();
+                if (login.Length < 3 || login.Length > 20 || login.IndexOf(' ') >= 0)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                bool duplicate = false;
+                for (int j = 0; j < userCount; j++)
+                {
+                    if (userIds[j] == id || string.Equals(userLogins[j], login, StringComparison.OrdinalIgnoreCase))
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                }
+
+                if (duplicate)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[2], out int hash))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string fullName = Normalize(parts[3]);
+                if (fullName.Length < 2)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string role = Normalize(parts[4]).ToLower();
+                if (role != "адміністратор" && role != "користувач")
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!bool.TryParse(parts[5], out bool active))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                userIds[userCount] = id;
+                userLogins[userCount] = login;
+                userHashes[userCount] = hash;
+                userFullNames[userCount] = fullName;
+                userRoles[userCount] = role;
+                userActive[userCount] = active;
+
+                userCount++;
+                if (id >= nextUserId)
+                {
+                    nextUserId = id + 1;
+                }
+            }
+
+            Console.WriteLine($"Завантажено користувачів: {userCount}" + (skipped > 0 ? $" (пропущено битих рядків: {skipped})." : "."));
         }
 
         static void Pause()
