@@ -45,11 +45,14 @@ namespace BarbershopApp
             int userCount = 0;
             int nextUserId = 1;
 
+            bool hasUnsavedChanges = false;
+
             Console.WriteLine($"Папка файлів даних: {AppContext.BaseDirectory}");
             LoadAllData(
                 serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity,
                 ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity,
-                userIds, userLogins, userHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, UserCapacity);
+                userIds, userLogins, userHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, UserCapacity,
+                ref hasUnsavedChanges);
             Console.WriteLine();
 
             bool appRunning = true;
@@ -58,11 +61,23 @@ namespace BarbershopApp
             {
                 int currentUserIndex = Authenticate(
                     userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
-                    ref userCount, ref nextUserId, UserCapacity);
+                    ref userCount, ref nextUserId, UserCapacity,
+                    ref hasUnsavedChanges);
 
                 if (currentUserIndex == -1)
                 {
-                    break;
+                    if (ConfirmExitWithUnsavedCheck(
+                        ref hasUnsavedChanges,
+                        serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount,
+                        ids, clients, masters, serviceIds, dates, durations, prices, isDone, count,
+                        userIds, userLogins, userHashes, userFullNames, userRoles, userActive, userCount))
+                    {
+                        Console.WriteLine("До побачення!");
+                        break;
+                    }
+
+                    Pause();
+                    continue;
                 }
 
                 string currentRole = userRoles[currentUserIndex];
@@ -70,7 +85,7 @@ namespace BarbershopApp
 
                 while (sessionActive)
                 {
-                    ShowMenu(userLogins[currentUserIndex], currentRole);
+                    ShowMenu(userLogins[currentUserIndex], currentRole, hasUnsavedChanges);
 
                     string choice = Normalize(Console.ReadLine());
                     Console.WriteLine();
@@ -83,7 +98,7 @@ namespace BarbershopApp
                             break;
 
                         case "2":
-                            AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole);
+                            AddRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
 
@@ -93,12 +108,12 @@ namespace BarbershopApp
                             break;
 
                         case "4":
-                            EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole);
+                            EditRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count, serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
 
                         case "5":
-                            DeleteRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, currentRole);
+                            DeleteRecord(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
 
@@ -113,7 +128,8 @@ namespace BarbershopApp
                                 SaveAllData(
                                     serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount,
                                     ids, clients, masters, serviceIds, dates, durations, prices, isDone, count,
-                                    userIds, userLogins, userHashes, userFullNames, userRoles, userActive, userCount);
+                                    userIds, userLogins, userHashes, userFullNames, userRoles, userActive, userCount,
+                                    ref hasUnsavedChanges);
                             }
                             Pause();
                             break;
@@ -124,7 +140,8 @@ namespace BarbershopApp
                                 LoadAllData(
                                     serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity,
                                     ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity,
-                                    userIds, userLogins, userHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, UserCapacity);
+                                    userIds, userLogins, userHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, UserCapacity,
+                                    ref hasUnsavedChanges);
                             }
                             Pause();
                             break;
@@ -135,7 +152,7 @@ namespace BarbershopApp
                             break;
 
                         case "10":
-                            FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity, currentRole);
+                            FillTestData(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity, currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
 
@@ -150,7 +167,7 @@ namespace BarbershopApp
                             break;
 
                         case "13":
-                            ManageServices(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity, currentRole);
+                            ManageServices(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity, currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
 
@@ -160,7 +177,7 @@ namespace BarbershopApp
                             break;
 
                         case "15":
-                            ChangePassword(currentUserIndex, userLogins, userHashes, userCount);
+                            ChangePassword(currentUserIndex, userLogins, userHashes, userCount, ref hasUnsavedChanges);
                             Pause();
                             break;
 
@@ -171,9 +188,20 @@ namespace BarbershopApp
                             break;
 
                         case "0":
-                            sessionActive = false;
-                            appRunning = false;
-                            Console.WriteLine("До побачення!");
+                            if (ConfirmExitWithUnsavedCheck(
+                                ref hasUnsavedChanges,
+                                serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount,
+                                ids, clients, masters, serviceIds, dates, durations, prices, isDone, count,
+                                userIds, userLogins, userHashes, userFullNames, userRoles, userActive, userCount))
+                            {
+                                sessionActive = false;
+                                appRunning = false;
+                                Console.WriteLine("До побачення!");
+                            }
+                            else
+                            {
+                                Pause();
+                            }
                             break;
 
                         default:
@@ -190,18 +218,75 @@ namespace BarbershopApp
             return Path.Combine(AppContext.BaseDirectory, name);
         }
 
-        static bool SaveAllData(
+        static bool ConfirmExitWithUnsavedCheck(
+            ref bool hasUnsavedChanges,
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount,
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone, int count,
             int[] userIds, string[] userLogins, int[] userHashes,
             string[] userFullNames, string[] userRoles, bool[] userActive, int userCount)
         {
+            if (!hasUnsavedChanges)
+            {
+                return true;
+            }
+
+            while (true)
+            {
+                Console.Write("Є незбережені зміни. Зберегти перед виходом? (так/ні/скасувати): ");
+                string answer = Normalize(Console.ReadLine()).ToLower();
+
+                if (answer == "так")
+                {
+                    bool saved = SaveAllData(
+                        serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount,
+                        ids, clients, masters, serviceIds, dates, durations, prices, isDone, count,
+                        userIds, userLogins, userHashes, userFullNames, userRoles, userActive, userCount,
+                        ref hasUnsavedChanges);
+
+                    if (saved)
+                    {
+                        return true;
+                    }
+
+                    Console.WriteLine("Не вдалося зберегти файли. Вихід скасовано, щоб не втратити дані.");
+                    return false;
+                }
+
+                if (answer == "ні")
+                {
+                    return true;
+                }
+
+                if (answer == "скасувати")
+                {
+                    Console.WriteLine("Вихід скасовано.");
+                    return false;
+                }
+
+                Console.WriteLine("Помилка: введіть 'так', 'ні' або 'скасувати'.");
+            }
+        }
+
+        static bool SaveAllData(
+            int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount,
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone, int count,
+            int[] userIds, string[] userLogins, int[] userHashes,
+            string[] userFullNames, string[] userRoles, bool[] userActive, int userCount,
+            ref bool hasUnsavedChanges)
+        {
             bool categoriesOk = SaveCategories(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
             bool recordsOk = SaveRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
             bool usersOk = SaveUsers(userIds, userLogins, userHashes, userFullNames, userRoles, userActive, userCount);
 
-            return categoriesOk && recordsOk && usersOk;
+            if (categoriesOk && recordsOk && usersOk)
+            {
+                hasUnsavedChanges = false;
+                return true;
+            }
+
+            return false;
         }
 
         static void LoadAllData(
@@ -212,7 +297,8 @@ namespace BarbershopApp
             ref int count, ref int nextId, int capacity,
             int[] userIds, string[] userLogins, int[] userHashes,
             string[] userFullNames, string[] userRoles, bool[] userActive,
-            ref int userCount, ref int nextUserId, int userCapacity)
+            ref int userCount, ref int nextUserId, int userCapacity,
+            ref bool hasUnsavedChanges)
         {
             LoadCategories(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, serviceCatCapacity);
             LoadRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, capacity, serviceCatIds, serviceCatCount);
@@ -221,6 +307,8 @@ namespace BarbershopApp
             EnsureDefaultAdmin(
                 userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
                 ref userCount, ref nextUserId, userCapacity);
+
+            hasUnsavedChanges = false;
         }
 
         static bool SaveCategories(
@@ -865,7 +953,8 @@ namespace BarbershopApp
         static int Authenticate(
             int[] userIds, string[] userLogins, int[] userHashes,
             string[] userFullNames, string[] userRoles, bool[] userActive,
-            ref int userCount, ref int nextUserId, int userCapacity)
+            ref int userCount, ref int nextUserId, int userCapacity,
+            ref bool hasUnsavedChanges)
         {
             while (true)
             {
@@ -893,12 +982,12 @@ namespace BarbershopApp
                     case "2":
                         RegisterUser(
                             userIds, userLogins, userHashes, userFullNames, userRoles, userActive,
-                            ref userCount, ref nextUserId, userCapacity);
+                            ref userCount, ref nextUserId, userCapacity,
+                            ref hasUnsavedChanges);
                         Pause();
                         break;
 
                     case "0":
-                        Console.WriteLine("До побачення!");
                         return -1;
 
                     default:
@@ -912,7 +1001,8 @@ namespace BarbershopApp
         static bool RegisterUser(
             int[] userIds, string[] userLogins, int[] userHashes,
             string[] userFullNames, string[] userRoles, bool[] userActive,
-            ref int userCount, ref int nextUserId, int userCapacity)
+            ref int userCount, ref int nextUserId, int userCapacity,
+            ref bool hasUnsavedChanges)
         {
             Console.WriteLine("=== Реєстрація нового користувача ===");
 
@@ -951,6 +1041,7 @@ namespace BarbershopApp
 
             userCount++;
             nextUserId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Користувача {login} створено (роль: користувач). Тепер ви можете увійти.");
             return true;
@@ -988,7 +1079,9 @@ namespace BarbershopApp
             return -1;
         }
 
-        static void ChangePassword(int currentUserIndex, string[] userLogins, int[] userHashes, int userCount)
+        static void ChangePassword(
+            int currentUserIndex, string[] userLogins, int[] userHashes, int userCount,
+            ref bool hasUnsavedChanges)
         {
             if (currentUserIndex < 0 || currentUserIndex >= userCount)
             {
@@ -1020,6 +1113,7 @@ namespace BarbershopApp
             }
 
             userHashes[currentUserIndex] = PasswordHash(newPassword);
+            hasUnsavedChanges = true;
             Console.WriteLine("Пароль успішно змінено.");
         }
 
@@ -1173,12 +1267,16 @@ namespace BarbershopApp
             Console.WriteLine($"Загальний розмір у UTF-8: {totalBytes} байт(ів)");
         }
 
-        static void ShowMenu(string currentLogin, string currentRole)
+        static void ShowMenu(string currentLogin, string currentRole, bool hasUnsavedChanges)
         {
             bool admin = IsAdmin(currentRole);
 
             Console.WriteLine("=== Барбершоп ===");
             Console.WriteLine($"Користувач: {currentLogin} ({currentRole})");
+            if (hasUnsavedChanges)
+            {
+                Console.WriteLine("Увага: є незбережені зміни (пункт 7 — зберегти).");
+            }
             Console.WriteLine("1  - Показати всі записи");
             if (admin)
                 Console.WriteLine("2  - Додати запис");
@@ -1325,7 +1423,7 @@ namespace BarbershopApp
         static void ManageServices(
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
             ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity,
-            string currentRole)
+            string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "керування довідником послуг"))
                 return;
@@ -1346,11 +1444,11 @@ namespace BarbershopApp
                     break;
 
                 case "2":
-                    AddServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, serviceCatCapacity, currentRole);
+                    AddServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, serviceCatCapacity, currentRole, ref hasUnsavedChanges);
                     break;
 
                 case "3":
-                    DeactivateServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole);
+                    DeactivateServiceCategory(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount, currentRole, ref hasUnsavedChanges);
                     break;
 
                 default:
@@ -1385,7 +1483,7 @@ namespace BarbershopApp
         static void AddServiceCategory(
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
             ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity,
-            string currentRole)
+            string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "додавання послуги"))
                 return;
@@ -1413,13 +1511,14 @@ namespace BarbershopApp
 
             serviceCatCount++;
             nextServiceCatId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Додано послугу №{serviceCatIds[serviceCatCount - 1]}: \"{name}\".");
         }
 
         static void DeactivateServiceCategory(
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
-            int serviceCatCount, string currentRole)
+            int serviceCatCount, string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "вимкнення послуги"))
                 return;
@@ -1449,6 +1548,7 @@ namespace BarbershopApp
             }
 
             serviceCatActive[index] = false;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Послугу №{id} (\"{serviceCatNames[index]}\") вимкнено.");
         }
 
@@ -1845,7 +1945,7 @@ namespace BarbershopApp
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
             int count,
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount,
-            string currentRole)
+            string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "зміна запису"))
                 return;
@@ -1864,6 +1964,14 @@ namespace BarbershopApp
                 Console.WriteLine($"Запису №{id} немає.");
                 return;
             }
+
+            string oldClient = clients[index];
+            string oldMaster = masters[index];
+            int oldServiceId = serviceIds[index];
+            DateTime oldDate = dates[index];
+            int oldDuration = durations[index];
+            double oldPrice = prices[index];
+            bool oldDone = isDone[index];
 
             Console.WriteLine($"\nРедагування запису №{ids[index]} (порожній Enter залишає поле без змін):");
 
@@ -1884,6 +1992,17 @@ namespace BarbershopApp
             prices[index] = ReadDoubleOrKeep("Ціна (грн, 50-10000)", prices[index], 50, 10000);
             isDone[index] = ReadBoolOrKeep("Чи виконано (так/ні)", isDone[index]);
 
+            if (clients[index] != oldClient
+                || masters[index] != oldMaster
+                || serviceIds[index] != oldServiceId
+                || dates[index] != oldDate
+                || durations[index] != oldDuration
+                || prices[index] != oldPrice
+                || isDone[index] != oldDone)
+            {
+                hasUnsavedChanges = true;
+            }
+
             Console.WriteLine($"\nЗапис №{ids[index]} оновлено:");
             PrintTableHeader();
             PrintRecordRow(
@@ -1894,7 +2013,7 @@ namespace BarbershopApp
         static void DeleteRecord(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
-            ref int count, string currentRole)
+            ref int count, string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "видалення запису"))
                 return;
@@ -1936,6 +2055,7 @@ namespace BarbershopApp
             }
 
             count--;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{id} видалено. Залишилося записів: {count}.");
         }
 
@@ -2063,7 +2183,7 @@ namespace BarbershopApp
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
             ref int count, ref int nextId, int capacity,
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive, int serviceCatCount,
-            string currentRole)
+            string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "додавання запису"))
                 return;
@@ -2099,6 +2219,7 @@ namespace BarbershopApp
 
             count++;
             nextId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Додано запис №{ids[count - 1]}.");
         }
@@ -2109,7 +2230,7 @@ namespace BarbershopApp
             ref int count, ref int nextId, int capacity,
             int[] serviceCatIds, string[] serviceCatNames, bool[] serviceCatActive,
             ref int serviceCatCount, ref int nextServiceCatId, int serviceCatCapacity,
-            string currentRole)
+            string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "заповнення тестовими даними"))
                 return;
@@ -2140,6 +2261,7 @@ namespace BarbershopApp
                     nextServiceCatId++;
                 }
 
+                hasUnsavedChanges = true;
                 Console.WriteLine("Довідник послуг заповнено 5 базовими позиціями.");
             }
 
@@ -2192,6 +2314,7 @@ namespace BarbershopApp
                 nextId++;
             }
 
+            hasUnsavedChanges = true;
             Console.WriteLine($"Додано 6 тестових записів. Всього записів: {count}.");
         }
 
