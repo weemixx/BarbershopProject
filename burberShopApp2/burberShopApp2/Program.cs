@@ -47,6 +47,7 @@ namespace BarbershopApp
 
             Console.WriteLine($"Папка файлів даних: {AppContext.BaseDirectory}");
             LoadCategories(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+            LoadRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatCount);
             Console.WriteLine();
 
             EnsureDefaultAdmin(
@@ -112,6 +113,7 @@ namespace BarbershopApp
                             if (RequireAdmin(currentRole, "збереження у файл"))
                             {
                                 SaveCategories(serviceCatIds, serviceCatNames, serviceCatActive, serviceCatCount);
+                                SaveRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, count);
                             }
                             Pause();
                             break;
@@ -120,6 +122,7 @@ namespace BarbershopApp
                             if (RequireAdmin(currentRole, "завантаження з файлу"))
                             {
                                 LoadCategories(serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity);
+                                LoadRecords(ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity, serviceCatIds, serviceCatCount);
                             }
                             Pause();
                             break;
@@ -302,6 +305,169 @@ namespace BarbershopApp
             }
 
             Console.WriteLine($"Завантажено послуг у довідник: {serviceCatCount}" + (skipped > 0 ? $" (пропущено битих рядків: {skipped})." : "."));
+        }
+
+        static string RecordToLine(
+            int id, string client, string master, int serviceId,
+            DateTime date, int duration, double price, bool done)
+        {
+            string safeClient = client.Replace(";", ",");
+            string safeMaster = master.Replace(";", ",");
+
+            return id + ";"
+                + safeClient + ";"
+                + safeMaster + ";"
+                + serviceId + ";"
+                + date.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) + ";"
+                + duration + ";"
+                + price.ToString(CultureInfo.InvariantCulture) + ";"
+                + done;
+        }
+
+        static bool SaveRecords(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            int count)
+        {
+            string path = PathTo("records.txt");
+            string[] lines = new string[count];
+
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = RecordToLine(
+                    ids[i], clients[i], masters[i], serviceIds[i],
+                    dates[i], durations[i], prices[i], isDone[i]);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено записів: {count} ({path}).");
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти записи: {e.Message}");
+                return false;
+            }
+        }
+
+        static void LoadRecords(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            ref int count, ref int nextId, int capacity,
+            int[] serviceCatIds, int serviceCatCount)
+        {
+            string path = PathTo("records.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл записів (records.txt) не знайдено, починаємо з порожнього сховища.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати файл записів: {e.Message}");
+                return;
+            }
+
+            count = 0;
+            nextId = 1;
+            int skipped = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                    continue;
+
+                if (count == capacity)
+                {
+                    Console.WriteLine($"Увага: досягнуто ліміт сховища ({capacity}), решту записів пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 8)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0], out int id) || id <= 0)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (FindIndexById(ids, count, id) != -1)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string client = Normalize(parts[1]);
+                string master = Normalize(parts[2]);
+                if (client.Length < 2 || client.Length > 60 || !LooksLikeName(client)
+                    || master.Length < 2 || master.Length > 60 || !LooksLikeName(master))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[3], out int serviceId)
+                    || FindIndexById(serviceCatIds, serviceCatCount, serviceId) == -1)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!DateTime.TryParseExact(parts[4], "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[5], out int duration) || duration < 10 || duration > 180)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!double.TryParse(parts[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double price)
+                    || price < 50 || price > 10000)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!bool.TryParse(parts[7], out bool done))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                ids[count] = id;
+                clients[count] = client;
+                masters[count] = master;
+                serviceIds[count] = serviceId;
+                dates[count] = date;
+                durations[count] = duration;
+                prices[count] = price;
+                isDone[count] = done;
+
+                count++;
+                if (id >= nextId)
+                {
+                    nextId = id + 1;
+                }
+            }
+
+            Console.WriteLine($"Завантажено записів: {count}" + (skipped > 0 ? $" (пропущено битих рядків: {skipped})." : "."));
         }
 
         static void Pause()
