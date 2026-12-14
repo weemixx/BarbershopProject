@@ -2758,6 +2758,27 @@ namespace BarbershopApp
             Console.WriteLine($"Додано 6 тестових записів. Всього записів: {count}.");
         }
 
+        static bool TryParseDoubleInvariant(string input, out double result)
+        {
+            result = 0;
+            if (string.IsNullOrWhiteSpace(input))
+                return false;
+
+            string normalized = input.Replace(',', '.');
+            const NumberStyles style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+
+            if (!double.TryParse(normalized, style, CultureInfo.InvariantCulture, out result))
+                return false;
+
+            return !double.IsNaN(result) && !double.IsInfinity(result);
+        }
+
+        static bool IsValidRecordDate(DateTime date)
+        {
+            DateTime minDate = new DateTime(2020, 1, 1);
+            return date >= minDate && date <= DateTime.Now;
+        }
+
         static int ReadInt(string prompt, int min, int max)
         {
             int result;
@@ -2774,15 +2795,15 @@ namespace BarbershopApp
 
         static double ReadDouble(string prompt, double min, double max)
         {
-            double result;
             while (true)
             {
                 Console.Write(prompt);
                 string input = Normalize(Console.ReadLine());
-                if (double.TryParse(input, out result) && result >= min && result <= max)
+
+                if (TryParseDoubleInvariant(input, out double result) && result >= min && result <= max)
                     return result;
 
-                Console.WriteLine($"Помилка: введіть число від {min} до {max}.");
+                Console.WriteLine($"Помилка: введіть число від {min} до {max} (крапка або кома для дробової частини).");
             }
         }
 
@@ -2860,10 +2881,19 @@ namespace BarbershopApp
                 Console.Write(prompt);
                 string input = Normalize(Console.ReadLine());
 
-                if (DateTime.TryParseExact(input, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
-                    return result;
+                if (!DateTime.TryParseExact(input, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+                {
+                    Console.WriteLine("Помилка: введіть існуючу дату й час у форматі дд.мм.рррр гг:хх (наприклад, 25.11.2026 14:30).");
+                    continue;
+                }
 
-                Console.WriteLine("Помилка: введіть дату й час у форматі дд.мм.рррр гг:хх (наприклад, 25.11.2026 14:30).");
+                if (!IsValidRecordDate(result))
+                {
+                    Console.WriteLine("Помилка: дата має бути не раніше 01.01.2020 і не в майбутньому.");
+                    continue;
+                }
+
+                return result;
             }
         }
 
@@ -2944,7 +2974,7 @@ namespace BarbershopApp
                 if (input.Length == 0)
                     return current;
 
-                if (double.TryParse(input, out double result) && result >= min && result <= max)
+                if (TryParseDoubleInvariant(input, out double result) && result >= min && result <= max)
                     return result;
 
                 Console.WriteLine($"Помилка: введіть число від {min} до {max} або натисніть Enter.");
@@ -2962,10 +2992,19 @@ namespace BarbershopApp
                 if (input.Length == 0)
                     return current;
 
-                if (DateTime.TryParseExact(input, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
-                    return result;
+                if (!DateTime.TryParseExact(input, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+                {
+                    Console.WriteLine("Помилка: введіть існуючу дату й час у форматі дд.мм.рррр гг:хх або натисніть Enter.");
+                    continue;
+                }
 
-                Console.WriteLine("Помилка: введіть дату й час у форматі дд.мм.рррр гг:хх або натисніть Enter.");
+                if (!IsValidRecordDate(result))
+                {
+                    Console.WriteLine("Помилка: дата має бути не раніше 01.01.2020 і не в майбутньому (або натисніть Enter).");
+                    continue;
+                }
+
+                return result;
             }
         }
 
