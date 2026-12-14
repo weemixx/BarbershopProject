@@ -301,6 +301,18 @@ namespace BarbershopApp
             return result;
         }
 
+        static bool LooksLikeCsvHeader(string[] parts)
+        {
+            if (parts.Length < 2)
+                return false;
+
+            string col0 = Normalize(parts[0]).ToLower();
+            string col1 = Normalize(parts[1]).ToLower();
+
+            return col0 == "номер" || col0 == "id" || col0 == "№"
+                || col1 == "клієнт";
+        }
+
         static void ManageCsv(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
@@ -447,12 +459,28 @@ namespace BarbershopApp
                 fileName = "records.csv";
             }
 
-            string path = PathTo(fileName);
+            string path = "";
             string[] lines;
 
             try
             {
+                path = PathTo(fileName);
                 lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (ArgumentException)
+            {
+                Console.WriteLine("Помилка: ім'я файлу містить недопустимі символи.");
+                return;
+            }
+            catch (NotSupportedException)
+            {
+                Console.WriteLine("Помилка: формат шляху до файлу не підтримується.");
+                return;
+            }
+            catch (PathTooLongException)
+            {
+                Console.WriteLine("Помилка: шлях до CSV-файлу занадто довгий.");
+                return;
             }
             catch (FileNotFoundException)
             {
@@ -496,16 +524,22 @@ namespace BarbershopApp
 
             char sep = CsvSeparator[0];
             string[] firstParts = ParseCsvLine(lines[startIndex], sep, out _);
-            if (!int.TryParse(firstParts[0].Trim(), out _))
+            if (LooksLikeCsvHeader(firstParts))
             {
                 startIndex++;
             }
 
-            if (replaceMode)
-            {
-                count = 0;
-                nextId = 1;
-            }
+            int[] targetIds = replaceMode ? new int[capacity] : ids;
+            string[] targetClients = replaceMode ? new string[capacity] : clients;
+            string[] targetMasters = replaceMode ? new string[capacity] : masters;
+            int[] targetServiceIds = replaceMode ? new int[capacity] : serviceIds;
+            DateTime[] targetDates = replaceMode ? new DateTime[capacity] : dates;
+            int[] targetDurations = replaceMode ? new int[capacity] : durations;
+            double[] targetPrices = replaceMode ? new double[capacity] : prices;
+            bool[] targetIsDone = replaceMode ? new bool[capacity] : isDone;
+
+            int targetCount = replaceMode ? 0 : count;
+            int targetNextId = replaceMode ? 1 : nextId;
 
             int totalRead = 0;
             int accepted = 0;
@@ -522,7 +556,7 @@ namespace BarbershopApp
 
                 totalRead++;
 
-                if (count >= capacity)
+                if (targetCount >= capacity)
                 {
                     overflowCount++;
                     continue;
@@ -548,7 +582,7 @@ namespace BarbershopApp
                     continue;
                 }
 
-                if (FindIndexById(ids, count, id) != -1)
+                if (FindIndexById(targetIds, targetCount, id) != -1)
                 {
                     if (replaceMode)
                     {
@@ -556,7 +590,7 @@ namespace BarbershopApp
                         continue;
                     }
 
-                    id = nextId;
+                    id = targetNextId;
                 }
 
                 string client = Normalize(parts[1]);
@@ -589,9 +623,10 @@ namespace BarbershopApp
                 }
 
                 string dateText = Normalize(parts[5]);
-                if (!DateTime.TryParseExact(dateText, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+                if (!DateTime.TryParseExact(dateText, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date)
+                    || !IsValidRecordDate(date))
                 {
-                    errors[errorCount++] = $"рядок {lineNumber}: дата й час «{dateText}» не існують або мають неправильний формат";
+                    errors[errorCount++] = $"рядок {lineNumber}: дата й час «{dateText}» не існують, мають неправильний формат або виходять за межі";
                     continue;
                 }
 
@@ -626,26 +661,53 @@ namespace BarbershopApp
                     continue;
                 }
 
-                ids[count] = id;
-                clients[count] = client;
-                masters[count] = master;
-                serviceIds[count] = serviceId;
-                dates[count] = date;
-                durations[count] = duration;
-                prices[count] = price;
-                isDone[count] = done;
+                targetIds[targetCount] = id;
+                targetClients[targetCount] = client;
+                targetMasters[targetCount] = master;
+                targetServiceIds[targetCount] = serviceId;
+                targetDates[targetCount] = date;
+                targetDurations[targetCount] = duration;
+                targetPrices[targetCount] = price;
+                targetIsDone[targetCount] = done;
 
-                count++;
+                targetCount++;
                 accepted++;
 
-                if (id >= nextId)
+                if (id >= targetNextId)
                 {
-                    nextId = id + 1;
+                    targetNextId = id + 1;
                 }
             }
 
-            if (accepted > 0 || replaceMode)
+            if (replaceMode)
             {
+                if (accepted > 0)
+                {
+                    for (int i = 0; i < targetCount; i++)
+                    {
+                        ids[i] = targetIds[i];
+                        clients[i] = targetClients[i];
+                        masters[i] = targetMasters[i];
+                        serviceIds[i] = targetServiceIds[i];
+                        dates[i] = targetDates[i];
+                        durations[i] = targetDurations[i];
+                        prices[i] = targetPrices[i];
+                        isDone[i] = targetIsDone[i];
+                    }
+
+                    count = targetCount;
+                    nextId = targetNextId;
+                    hasUnsavedChanges = true;
+                }
+                else
+                {
+                    Console.WriteLine("\nУвага: у файлі немає жодного коректного запису. Наявні дані збережено без змін.");
+                }
+            }
+            else if (accepted > 0)
+            {
+                count = targetCount;
+                nextId = targetNextId;
                 hasUnsavedChanges = true;
             }
 
