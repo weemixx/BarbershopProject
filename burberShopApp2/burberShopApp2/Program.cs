@@ -139,11 +139,25 @@ namespace BarbershopApp
                         case "8":
                             if (RequireAdmin(currentRole, "завантаження з файлу"))
                             {
+                                string currentLogin = userLogins[currentUserIndex];
+
                                 LoadAllData(
                                     serviceCatIds, serviceCatNames, serviceCatActive, ref serviceCatCount, ref nextServiceCatId, ServiceCatCapacity,
                                     ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity,
                                     userIds, userLogins, userHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, UserCapacity,
                                     ref hasUnsavedChanges);
+
+                                int reloadedIndex = FindUserIndexByLogin(userLogins, userCount, currentLogin);
+                                if (reloadedIndex == -1 || !userActive[reloadedIndex])
+                                {
+                                    Console.WriteLine("Увага: поточного користувача не знайдено або вимкнено після завантаження. Потрібен повторний вхід.");
+                                    sessionActive = false;
+                                }
+                                else
+                                {
+                                    currentUserIndex = reloadedIndex;
+                                    currentRole = userRoles[currentUserIndex];
+                                }
                             }
                             Pause();
                             break;
@@ -1347,6 +1361,33 @@ namespace BarbershopApp
             return false;
         }
 
+        static int FindUserIndexByLogin(string[] userLogins, int userCount, string login)
+        {
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(userLogins[i], login, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        static bool IsValidPassword(string password)
+        {
+            if (string.IsNullOrEmpty(password) || password.Length < 4)
+                return false;
+
+            for (int i = 0; i < password.Length; i++)
+            {
+                if (!char.IsWhiteSpace(password[i]))
+                    return true;
+            }
+
+            return false;
+        }
+
         static int PasswordHash(string password)
         {
             unchecked
@@ -1515,19 +1556,16 @@ namespace BarbershopApp
 
             string login = ReadNewLogin("Логін (3-20 символів, без пробілів): ", 3, 20);
 
-            for (int i = 0; i < userCount; i++)
+            if (FindUserIndexByLogin(userLogins, userCount, login) != -1)
             {
-                if (string.Equals(userLogins[i], login, StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.WriteLine("Такий логін уже зайнятий.");
-                    return false;
-                }
+                Console.WriteLine("Такий логін уже зайнятий.");
+                return false;
             }
 
-            string password = ReadPassword("Пароль (щонайменше 4 символи): ");
-            if (password.Length < 4)
+            string password = ReadPassword("Пароль (щонайменше 4 символи, не самі пробіли): ");
+            if (!IsValidPassword(password))
             {
-                Console.WriteLine("Пароль закороткий (потрібно щонайменше 4 символи).");
+                Console.WriteLine("Помилка: пароль має містити щонайменше 4 символи і не складатися лише з пробілів.");
                 return false;
             }
 
@@ -1557,7 +1595,7 @@ namespace BarbershopApp
             string login = Normalize(Console.ReadLine());
             string password = ReadPassword("Пароль: ");
 
-            if (login.Length == 0 || password.Length == 0)
+            if (login.Length == 0 || string.IsNullOrWhiteSpace(password))
             {
                 Console.WriteLine("Неправильний логін або пароль.");
                 return -1;
@@ -1599,10 +1637,10 @@ namespace BarbershopApp
                 return;
             }
 
-            string newPassword = ReadPassword("Новий пароль (щонайменше 4 символи): ");
-            if (newPassword.Length < 4)
+            string newPassword = ReadPassword("Новий пароль (щонайменше 4 символи, не самі пробіли): ");
+            if (!IsValidPassword(newPassword))
             {
-                Console.WriteLine("Помилка: новий пароль закороткий (потрібно щонайменше 4 символи).");
+                Console.WriteLine("Помилка: новий пароль має містити щонайменше 4 символи і не складатися лише з пробілів.");
                 return;
             }
 
@@ -2130,8 +2168,53 @@ namespace BarbershopApp
             int cols = grid.GetLength(1);
             string[] monthNames = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер", "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
 
-            int cellWidth = sumByPrice ? 8 : 5;
+            int cellWidth = sumByPrice ? 9 : 5;
             int totalWidth = sumByPrice ? 10 : 7;
+
+            double[] rowTotals = new double[rows];
+            double[] colTotals = new double[cols];
+            double sumOfRowTotals = 0;
+
+            for (int i = 0; i < rows; i++)
+            {
+                for (int j = 0; j < cols; j++)
+                {
+                    double value = grid[i, j];
+                    rowTotals[i] += value;
+                    colTotals[j] += value;
+
+                    string cellText = sumByPrice ? value.ToString("F2") : value.ToString("F0");
+                    if (cellText.Length + 2 > cellWidth)
+                    {
+                        cellWidth = cellText.Length + 2;
+                    }
+                }
+
+                sumOfRowTotals += rowTotals[i];
+                string rowTotalText = sumByPrice ? rowTotals[i].ToString("F2") : rowTotals[i].ToString("F0");
+                if (rowTotalText.Length > totalWidth)
+                {
+                    totalWidth = rowTotalText.Length;
+                }
+            }
+
+            double sumOfColTotals = 0;
+            for (int j = 0; j < cols; j++)
+            {
+                sumOfColTotals += colTotals[j];
+                string colText = sumByPrice ? colTotals[j].ToString("F2") : colTotals[j].ToString("F0");
+                if (colText.Length + 2 > cellWidth)
+                {
+                    cellWidth = colText.Length + 2;
+                }
+            }
+
+            string grandText = sumByPrice ? sumOfRowTotals.ToString("F2") : sumOfRowTotals.ToString("F0");
+            if (grandText.Length > totalWidth)
+            {
+                totalWidth = grandText.Length;
+            }
+
             string modeTitle = sumByPrice ? "сума цін у грн" : "кількість записів";
 
             Console.WriteLine($"=== Зведена таблиця ({modeTitle}) ===");
@@ -2145,41 +2228,29 @@ namespace BarbershopApp
             int lineLength = 26 + cols * cellWidth + 3 + totalWidth;
             Console.WriteLine(new string('-', lineLength));
 
-            double[] colTotals = new double[cols];
-            double sumOfRowTotals = 0;
-
             for (int i = 0; i < rows; i++)
             {
-                double rowTotal = 0;
                 Console.Write($"{Fit(serviceCatNames[i], 24)} |");
 
                 for (int j = 0; j < cols; j++)
                 {
-                    double value = grid[i, j];
-                    rowTotal += value;
-                    colTotals[j] += value;
-
-                    string cellText = sumByPrice ? value.ToString("F2") : value.ToString("F0");
+                    string cellText = sumByPrice ? grid[i, j].ToString("F2") : grid[i, j].ToString("F0");
                     Console.Write($"{cellText.PadLeft(cellWidth)}");
                 }
 
-                sumOfRowTotals += rowTotal;
-                string rowTotalText = sumByPrice ? rowTotal.ToString("F2") : rowTotal.ToString("F0");
+                string rowTotalText = sumByPrice ? rowTotals[i].ToString("F2") : rowTotals[i].ToString("F0");
                 Console.WriteLine($" | {rowTotalText.PadLeft(totalWidth)}");
             }
 
             Console.WriteLine(new string('-', lineLength));
 
-            double sumOfColTotals = 0;
             Console.Write($"{"Разом",-24} |");
             for (int j = 0; j < cols; j++)
             {
-                sumOfColTotals += colTotals[j];
                 string colText = sumByPrice ? colTotals[j].ToString("F2") : colTotals[j].ToString("F0");
                 Console.Write($"{colText.PadLeft(cellWidth)}");
             }
 
-            string grandText = sumByPrice ? sumOfRowTotals.ToString("F2") : sumOfRowTotals.ToString("F0");
             Console.WriteLine($" | {grandText.PadLeft(totalWidth)}");
             Console.WriteLine(new string('-', lineLength));
 
