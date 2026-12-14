@@ -7,6 +7,8 @@ namespace BarbershopApp
 {
     internal class Program
     {
+        const string CsvSeparator = ";";
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -147,7 +149,10 @@ namespace BarbershopApp
                             break;
 
                         case "9":
-                            HandleNotImplementedAdminAction(currentRole, "експорт у CSV");
+                            ManageCsv(
+                                ids, clients, masters, serviceIds, dates, durations, prices, isDone, count,
+                                serviceCatIds, serviceCatNames, serviceCatCount,
+                                currentRole);
                             Pause();
                             break;
 
@@ -216,6 +221,107 @@ namespace BarbershopApp
         static string PathTo(string name)
         {
             return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static string Escape(string value)
+        {
+            if (value == null)
+                return "";
+
+            bool needQuotes = value.Contains(CsvSeparator)
+                || value.Contains("\"")
+                || value.Contains("\n")
+                || value.Contains("\r");
+
+            if (!needQuotes)
+                return value;
+
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+
+        static void ManageCsv(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone, int count,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount,
+            string currentRole)
+        {
+            if (!RequireAdmin(currentRole, "робота з CSV"))
+                return;
+
+            Console.WriteLine("=== Робота з CSV ===");
+            Console.WriteLine("1 - Експортувати записи у CSV");
+            Console.WriteLine("2 - Імпортувати записи з CSV");
+            Console.WriteLine("0 - Повернутися в головне меню");
+            Console.Write("Ваш вибір: ");
+
+            string choice = Normalize(Console.ReadLine());
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1":
+                    ExportCsv(
+                        ids, clients, masters, serviceIds, dates, durations, prices, isDone, count,
+                        serviceCatIds, serviceCatNames, serviceCatCount);
+                    break;
+
+                case "2":
+                    Console.WriteLine("Імпорт із CSV буде додано на наступному кроці.");
+                    break;
+
+                case "0":
+                    break;
+
+                default:
+                    Console.WriteLine("Невідомий пункт меню CSV.");
+                    break;
+            }
+        }
+
+        static void ExportCsv(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone, int count,
+            int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
+        {
+            string path = PathTo("records.csv");
+
+            if (count == 0)
+            {
+                Console.WriteLine("Увага: сховище порожнє. Буде створено CSV-файл лише із заголовком.");
+            }
+
+            string[] lines = new string[count + 1];
+            lines[0] = string.Join(CsvSeparator,
+                "Номер", "Клієнт", "Майстер", "Код послуги", "Послуга",
+                "Дата й час", "Тривалість", "Ціна", "Виконано");
+
+            for (int i = 0; i < count; i++)
+            {
+                string serviceName = GetServiceName(serviceIds[i], serviceCatIds, serviceCatNames, serviceCatCount);
+
+                lines[i + 1] = string.Join(CsvSeparator,
+                    ids[i].ToString(),
+                    Escape(clients[i]),
+                    Escape(masters[i]),
+                    serviceIds[i].ToString(),
+                    Escape(serviceName),
+                    dates[i].ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
+                    durations[i].ToString(),
+                    prices[i].ToString("F2", CultureInfo.InvariantCulture),
+                    isDone[i].ToString());
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Вивантажено записів: {count}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося записати файл: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel.");
+            }
         }
 
         static bool ConfirmExitWithUnsavedCheck(
@@ -836,16 +942,6 @@ namespace BarbershopApp
             return false;
         }
 
-        static void HandleNotImplementedAdminAction(string currentRole, string actionName)
-        {
-            if (!RequireAdmin(currentRole, actionName))
-            {
-                return;
-            }
-
-            Console.WriteLine("Поки не зроблено.");
-        }
-
         static int PasswordHash(string password)
         {
             unchecked
@@ -1291,7 +1387,7 @@ namespace BarbershopApp
             {
                 Console.WriteLine("7  - Зберегти у файл");
                 Console.WriteLine("8  - Завантажити з файлу");
-                Console.WriteLine("9  - Експорт у CSV");
+                Console.WriteLine("9  - Експорт / імпорт CSV");
                 Console.WriteLine("10 - Заповнити тестовими даними");
             }
             Console.WriteLine("11 - Про програму");
@@ -1494,7 +1590,7 @@ namespace BarbershopApp
                 return;
             }
 
-            string name = ReadName("Назва послуги: ", 2, 60);
+            string name = ReadServiceName("Назва послуги: ", 2, 60);
 
             for (int i = 0; i < serviceCatCount; i++)
             {
@@ -2368,6 +2464,44 @@ namespace BarbershopApp
                 if (!LooksLikeName(value))
                 {
                     Console.WriteLine("Помилка: дозволені лише літери, пробіли, дефіс і апостроф (не менше 2 літер).");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static string ReadServiceName(string prompt, int minLength, int maxLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string value = Normalize(Console.ReadLine());
+
+                if (value.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: потрібно щонайменше {minLength} символи.");
+                    continue;
+                }
+
+                if (value.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: не більше {maxLength} символів.");
+                    continue;
+                }
+
+                int letterCount = 0;
+                for (int i = 0; i < value.Length; i++)
+                {
+                    if (char.IsLetter(value[i]))
+                    {
+                        letterCount++;
+                    }
+                }
+
+                if (letterCount < 2)
+                {
+                    Console.WriteLine("Помилка: назва послуги має містити щонайменше 2 літери.");
                     continue;
                 }
 
