@@ -322,10 +322,18 @@ namespace BarbershopApp
                 Console.WriteLine($"Вивантажено записів: {count}");
                 Console.WriteLine($"Файл: {path}");
             }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Помилка: папку для збереження CSV-файлу не знайдено.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка: немає прав на запис у файл (перевірте доступ до папки або атрибут «Тільки читання»).");
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося записати файл: {e.Message}");
-                Console.WriteLine("Можливо, файл відкритий в Excel.");
+                Console.WriteLine("Можливо, файл відкритий в Excel або іншій програмі.");
             }
         }
 
@@ -377,9 +385,25 @@ namespace BarbershopApp
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
             }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine($"Помилка: файл {path} не знайдено.");
+                return;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Помилка: папку з файлом CSV не знайдено.");
+                return;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка: немає прав на читання файлу CSV.");
+                return;
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося прочитати файл: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel або іншій програмі.");
                 return;
             }
 
@@ -415,6 +439,7 @@ namespace BarbershopApp
 
             int totalRead = 0;
             int accepted = 0;
+            int overflowCount = 0;
             string[] errors = new string[lines.Length];
             int errorCount = 0;
 
@@ -429,7 +454,7 @@ namespace BarbershopApp
 
                 if (count >= capacity)
                 {
-                    errors[errorCount++] = $"рядок {lineNumber}: сховище заповнене (максимум {capacity} записів)";
+                    overflowCount++;
                     continue;
                 }
 
@@ -552,7 +577,12 @@ namespace BarbershopApp
             Console.WriteLine("=== Звіт про імпорт CSV ===");
             Console.WriteLine($"Прочитано рядків: {totalRead}");
             Console.WriteLine($"Прийнято: {accepted}");
-            Console.WriteLine($"Відкинуто: {errorCount}");
+            Console.WriteLine($"Відкинуто через помилки: {errorCount}");
+
+            if (overflowCount > 0)
+            {
+                Console.WriteLine($"Лишилося поза межами сховища (переповнення, місткість {capacity}): {overflowCount}");
+            }
 
             for (int i = 0; i < errorCount; i++)
             {
