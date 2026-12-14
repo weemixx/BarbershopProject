@@ -239,6 +239,68 @@ namespace BarbershopApp
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
+        static string[] ParseCsvLine(string line, char separator, out bool unclosedQuote)
+        {
+            string[] temp = new string[line.Length + 1];
+            int fieldCount = 0;
+            string current = "";
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+
+                if (inQuotes)
+                {
+                    if (c == '"')
+                    {
+                        if (i + 1 < line.Length && line[i + 1] == '"')
+                        {
+                            current += '"';
+                            i++;
+                        }
+                        else
+                        {
+                            inQuotes = false;
+                        }
+                    }
+                    else
+                    {
+                        current += c;
+                    }
+                }
+                else
+                {
+                    if (c == '"')
+                    {
+                        inQuotes = true;
+                    }
+                    else if (c == separator)
+                    {
+                        temp[fieldCount] = current;
+                        fieldCount++;
+                        current = "";
+                    }
+                    else
+                    {
+                        current += c;
+                    }
+                }
+            }
+
+            temp[fieldCount] = current;
+            fieldCount++;
+            unclosedQuote = inQuotes;
+
+            string[] result = new string[fieldCount];
+            for (int i = 0; i < fieldCount; i++)
+            {
+                result[i] = temp[i];
+            }
+
+            return result;
+        }
+
         static void ManageCsv(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
             DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
@@ -378,7 +440,14 @@ namespace BarbershopApp
                 return;
             }
 
-            string path = PathTo("records.csv");
+            Console.Write("Ім'я CSV-файлу [records.csv]: ");
+            string fileName = Normalize(Console.ReadLine());
+            if (fileName.Length == 0)
+            {
+                fileName = "records.csv";
+            }
+
+            string path = PathTo(fileName);
             string[] lines;
 
             try
@@ -425,7 +494,8 @@ namespace BarbershopApp
                 return;
             }
 
-            string[] firstParts = lines[startIndex].Split(CsvSeparator);
+            char sep = CsvSeparator[0];
+            string[] firstParts = ParseCsvLine(lines[startIndex], sep, out _);
             if (!int.TryParse(firstParts[0].Trim(), out _))
             {
                 startIndex++;
@@ -458,7 +528,13 @@ namespace BarbershopApp
                     continue;
                 }
 
-                string[] parts = lines[i].Split(CsvSeparator);
+                string[] parts = ParseCsvLine(lines[i], sep, out bool unclosedQuote);
+                if (unclosedQuote)
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: незакриті подвійні лапки у рядку CSV";
+                    continue;
+                }
+
                 if (parts.Length != 9)
                 {
                     errors[errorCount++] = $"рядок {lineNumber}: полів {parts.Length} замість 9";
@@ -575,6 +651,7 @@ namespace BarbershopApp
 
             Console.WriteLine();
             Console.WriteLine("=== Звіт про імпорт CSV ===");
+            Console.WriteLine($"Файл: {path}");
             Console.WriteLine($"Прочитано рядків: {totalRead}");
             Console.WriteLine($"Прийнято: {accepted}");
             Console.WriteLine($"Відкинуто через помилки: {errorCount}");
@@ -1687,6 +1764,7 @@ namespace BarbershopApp
             Console.WriteLine("- прізвище та ім'я (string)");
             Console.WriteLine("- роль (string)");
             Console.WriteLine("- чи активний (bool)");
+            Console.WriteLine("\nОбмін даними: збереження у текстові файли (пункти 7-8) та експорт/імпорт CSV (пункт 9).");
         }
 
         static string GetServiceName(int id, int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount)
