@@ -709,6 +709,18 @@ namespace BarbershopApp
                         isDone[i] = targetIsDone[i];
                     }
 
+                    for (int i = targetCount; i < count; i++)
+                    {
+                        ids[i] = 0;
+                        clients[i] = "";
+                        masters[i] = "";
+                        serviceIds[i] = 0;
+                        dates[i] = default;
+                        durations[i] = 0;
+                        prices[i] = 0;
+                        isDone[i] = false;
+                    }
+
                     count = targetCount;
                     nextId = targetNextId;
                     hasUnsavedChanges = true;
@@ -855,6 +867,11 @@ namespace BarbershopApp
                 Console.WriteLine($"Збережено послуг у довіднику: {serviceCatCount} ({path}).");
                 return true;
             }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка: немає прав на запис довідника послуг (перевірте атрибут «Тільки читання»).");
+                return false;
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося зберегти довідник послуг: {e.Message}");
@@ -878,6 +895,11 @@ namespace BarbershopApp
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
             }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка: немає прав на читання довідника послуг.");
+                return;
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося прочитати довідник послуг: {e.Message}");
@@ -887,6 +909,7 @@ namespace BarbershopApp
             serviceCatCount = 0;
             nextServiceCatId = 1;
             int skipped = 0;
+            int overflow = 0;
 
             for (int i = 0; i < lines.Length; i++)
             {
@@ -895,8 +918,8 @@ namespace BarbershopApp
 
                 if (serviceCatCount == serviceCatCapacity)
                 {
-                    Console.WriteLine($"Увага: досягнуто ліміт довідника ({serviceCatCapacity}), решту рядків пропущено.");
-                    break;
+                    overflow++;
+                    continue;
                 }
 
                 string[] parts = lines[i].Split(';');
@@ -952,6 +975,11 @@ namespace BarbershopApp
                 }
             }
 
+            if (overflow > 0)
+            {
+                Console.WriteLine($"Увага: досягнуто ліміт довідника ({serviceCatCapacity}), не вмістилося рядків: {overflow}.");
+            }
+
             Console.WriteLine($"Завантажено послуг у довідник: {serviceCatCount}" + (skipped > 0 ? $" (пропущено битих рядків: {skipped})." : "."));
         }
 
@@ -993,6 +1021,11 @@ namespace BarbershopApp
                 Console.WriteLine($"Збережено записів: {count} ({path}).");
                 return true;
             }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка: немає прав на запис файлу записів (перевірте атрибут «Тільки читання»).");
+                return false;
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося зберегти записи: {e.Message}");
@@ -1018,6 +1051,11 @@ namespace BarbershopApp
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
             }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка: немає прав на читання файлу записів.");
+                return;
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося прочитати файл записів: {e.Message}");
@@ -1027,6 +1065,7 @@ namespace BarbershopApp
             count = 0;
             nextId = 1;
             int skipped = 0;
+            int overflow = 0;
 
             for (int i = 0; i < lines.Length; i++)
             {
@@ -1035,8 +1074,8 @@ namespace BarbershopApp
 
                 if (count == capacity)
                 {
-                    Console.WriteLine($"Увага: досягнуто ліміт сховища ({capacity}), решту записів пропущено.");
-                    break;
+                    overflow++;
+                    continue;
                 }
 
                 string[] parts = lines[i].Split(';');
@@ -1074,7 +1113,8 @@ namespace BarbershopApp
                     continue;
                 }
 
-                if (!DateTime.TryParseExact(parts[4], "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+                if (!DateTime.TryParseExact(parts[4], "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date)
+                    || !IsValidRecordDate(date))
                 {
                     skipped++;
                     continue;
@@ -1115,6 +1155,11 @@ namespace BarbershopApp
                 }
             }
 
+            if (overflow > 0)
+            {
+                Console.WriteLine($"Увага: досягнуто ліміт сховища ({capacity}), не вмістилося записів: {overflow}.");
+            }
+
             Console.WriteLine($"Завантажено записів: {count}" + (skipped > 0 ? $" (пропущено битих рядків: {skipped})." : "."));
         }
 
@@ -1143,6 +1188,11 @@ namespace BarbershopApp
                 Console.WriteLine($"Збережено користувачів: {userCount} ({path}).");
                 return true;
             }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка: немає прав на запис файлу користувачів (перевірте атрибут «Тільки читання»).");
+                return false;
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося зберегти користувачів: {e.Message}");
@@ -1167,6 +1217,11 @@ namespace BarbershopApp
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
             }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка: немає прав на читання файлу користувачів.");
+                return;
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося прочитати файл користувачів: {e.Message}");
@@ -1176,6 +1231,7 @@ namespace BarbershopApp
             userCount = 0;
             nextUserId = 1;
             int skipped = 0;
+            int overflow = 0;
 
             for (int i = 0; i < lines.Length; i++)
             {
@@ -1184,8 +1240,8 @@ namespace BarbershopApp
 
                 if (userCount == userCapacity)
                 {
-                    Console.WriteLine($"Увага: досягнуто ліміт користувачів ({userCapacity}), решту рядків пропущено.");
-                    break;
+                    overflow++;
+                    continue;
                 }
 
                 string[] parts = lines[i].Split(';');
@@ -1262,6 +1318,11 @@ namespace BarbershopApp
                 {
                     nextUserId = id + 1;
                 }
+            }
+
+            if (overflow > 0)
+            {
+                Console.WriteLine($"Увага: досягнуто ліміт користувачів ({userCapacity}), не вмістилося рядків: {overflow}.");
             }
 
             Console.WriteLine($"Завантажено користувачів: {userCount}" + (skipped > 0 ? $" (пропущено битих рядків: {skipped})." : "."));
@@ -2628,6 +2689,15 @@ namespace BarbershopApp
             }
 
             count--;
+            ids[count] = 0;
+            clients[count] = "";
+            masters[count] = "";
+            serviceIds[count] = 0;
+            dates[count] = default;
+            durations[count] = 0;
+            prices[count] = 0;
+            isDone[count] = false;
+
             hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{id} видалено. Залишилося записів: {count}.");
         }
