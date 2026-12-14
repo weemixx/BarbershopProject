@@ -150,9 +150,9 @@ namespace BarbershopApp
 
                         case "9":
                             ManageCsv(
-                                ids, clients, masters, serviceIds, dates, durations, prices, isDone, count,
+                                ids, clients, masters, serviceIds, dates, durations, prices, isDone, ref count, ref nextId, Capacity,
                                 serviceCatIds, serviceCatNames, serviceCatCount,
-                                currentRole);
+                                currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
 
@@ -241,9 +241,10 @@ namespace BarbershopApp
 
         static void ManageCsv(
             int[] ids, string[] clients, string[] masters, int[] serviceIds,
-            DateTime[] dates, int[] durations, double[] prices, bool[] isDone, int count,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            ref int count, ref int nextId, int capacity,
             int[] serviceCatIds, string[] serviceCatNames, int serviceCatCount,
-            string currentRole)
+            string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "робота з CSV"))
                 return;
@@ -266,7 +267,11 @@ namespace BarbershopApp
                     break;
 
                 case "2":
-                    Console.WriteLine("Імпорт із CSV буде додано на наступному кроці.");
+                    ImportCsv(
+                        ids, clients, masters, serviceIds, dates, durations, prices, isDone,
+                        ref count, ref nextId, capacity,
+                        serviceCatIds, serviceCatCount,
+                        ref hasUnsavedChanges);
                     break;
 
                 case "0":
@@ -321,6 +326,237 @@ namespace BarbershopApp
             {
                 Console.WriteLine($"Не вдалося записати файл: {e.Message}");
                 Console.WriteLine("Можливо, файл відкритий в Excel.");
+            }
+        }
+
+        static void ImportCsv(
+            int[] ids, string[] clients, string[] masters, int[] serviceIds,
+            DateTime[] dates, int[] durations, double[] prices, bool[] isDone,
+            ref int count, ref int nextId, int capacity,
+            int[] serviceCatIds, int serviceCatCount,
+            ref bool hasUnsavedChanges)
+        {
+            if (serviceCatCount == 0)
+            {
+                Console.WriteLine("Помилка: довідник послуг порожній. Спочатку завантажте дані (пункт 8) або додайте послуги (пункт 13).");
+                return;
+            }
+
+            Console.WriteLine("Режим імпорту:");
+            Console.WriteLine("1 - Додати прочитані записи до наявних");
+            Console.WriteLine("2 - Замінити наявні записи даними з файлу");
+            Console.WriteLine("0 - Скасувати");
+            Console.Write("Ваш вибір: ");
+
+            string modeChoice = Normalize(Console.ReadLine());
+            bool replaceMode;
+
+            if (modeChoice == "1")
+            {
+                replaceMode = false;
+            }
+            else if (modeChoice == "2")
+            {
+                replaceMode = true;
+            }
+            else if (modeChoice == "0")
+            {
+                Console.WriteLine("Імпорт скасовано.");
+                return;
+            }
+            else
+            {
+                Console.WriteLine("Невідомий режим імпорту.");
+                return;
+            }
+
+            string path = PathTo("records.csv");
+            string[] lines;
+
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати файл: {e.Message}");
+                return;
+            }
+
+            if (lines.Length == 0)
+            {
+                Console.WriteLine("Файл CSV порожній.");
+                return;
+            }
+
+            int startIndex = 0;
+            while (startIndex < lines.Length && string.IsNullOrWhiteSpace(lines[startIndex]))
+            {
+                startIndex++;
+            }
+
+            if (startIndex >= lines.Length)
+            {
+                Console.WriteLine("Файл CSV не містить даних.");
+                return;
+            }
+
+            string[] firstParts = lines[startIndex].Split(CsvSeparator);
+            if (!int.TryParse(firstParts[0].Trim(), out _))
+            {
+                startIndex++;
+            }
+
+            if (replaceMode)
+            {
+                count = 0;
+                nextId = 1;
+            }
+
+            int totalRead = 0;
+            int accepted = 0;
+            string[] errors = new string[lines.Length];
+            int errorCount = 0;
+
+            for (int i = startIndex; i < lines.Length; i++)
+            {
+                int lineNumber = i + 1;
+
+                if (string.IsNullOrWhiteSpace(lines[i]))
+                    continue;
+
+                totalRead++;
+
+                if (count >= capacity)
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: сховище заповнене (максимум {capacity} записів)";
+                    continue;
+                }
+
+                string[] parts = lines[i].Split(CsvSeparator);
+                if (parts.Length != 9)
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: полів {parts.Length} замість 9";
+                    continue;
+                }
+
+                string idText = parts[0].Trim();
+                if (!int.TryParse(idText, out int id) || id <= 0)
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: «{idText}» не є додатним цілим числом";
+                    continue;
+                }
+
+                if (FindIndexById(ids, count, id) != -1)
+                {
+                    if (replaceMode)
+                    {
+                        errors[errorCount++] = $"рядок {lineNumber}: дублікат номера запису {id}";
+                        continue;
+                    }
+
+                    id = nextId;
+                }
+
+                string client = Normalize(parts[1]);
+                if (client.Length < 2 || client.Length > 60 || !LooksLikeName(client))
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: некоректний клієнт «{client}»";
+                    continue;
+                }
+
+                string master = Normalize(parts[2]);
+                if (master.Length < 2 || master.Length > 60 || !LooksLikeName(master))
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: некоректний майстер «{master}»";
+                    continue;
+                }
+
+                string serviceIdText = parts[3].Trim();
+                if (!int.TryParse(serviceIdText, out int serviceId)
+                    || FindIndexById(serviceCatIds, serviceCatCount, serviceId) == -1)
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: код послуги «{serviceIdText}» не знайдено в довіднику";
+                    continue;
+                }
+
+                string serviceNameCsv = Normalize(parts[4]);
+                if (serviceNameCsv.Length < 2)
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: порожня або закоротка назва послуги";
+                    continue;
+                }
+
+                string dateText = Normalize(parts[5]);
+                if (!DateTime.TryParseExact(dateText, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: дата й час «{dateText}» не існують або мають неправильний формат";
+                    continue;
+                }
+
+                string durationText = parts[6].Trim();
+                if (!int.TryParse(durationText, out int duration) || duration < 10 || duration > 180)
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: тривалість «{durationText}» має бути цілим числом від 10 до 180";
+                    continue;
+                }
+
+                string priceText = parts[7].Trim();
+                if (!double.TryParse(priceText, NumberStyles.Float, CultureInfo.InvariantCulture, out double price)
+                    || price < 50 || price > 10000)
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: ціна «{priceText}» має бути числом від 50 до 10000 (через крапку)";
+                    continue;
+                }
+
+                string doneText = Normalize(parts[8]).ToLower();
+                bool done;
+                if (doneText == "true" || doneText == "так")
+                {
+                    done = true;
+                }
+                else if (doneText == "false" || doneText == "ні")
+                {
+                    done = false;
+                }
+                else
+                {
+                    errors[errorCount++] = $"рядок {lineNumber}: статус «{parts[8].Trim()}» має бути True/False або так/ні";
+                    continue;
+                }
+
+                ids[count] = id;
+                clients[count] = client;
+                masters[count] = master;
+                serviceIds[count] = serviceId;
+                dates[count] = date;
+                durations[count] = duration;
+                prices[count] = price;
+                isDone[count] = done;
+
+                count++;
+                accepted++;
+
+                if (id >= nextId)
+                {
+                    nextId = id + 1;
+                }
+            }
+
+            if (accepted > 0 || replaceMode)
+            {
+                hasUnsavedChanges = true;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("=== Звіт про імпорт CSV ===");
+            Console.WriteLine($"Прочитано рядків: {totalRead}");
+            Console.WriteLine($"Прийнято: {accepted}");
+            Console.WriteLine($"Відкинуто: {errorCount}");
+
+            for (int i = 0; i < errorCount; i++)
+            {
+                Console.WriteLine($"  {errors[i]}");
             }
         }
 
